@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { formatearRut, limpiarRut } from "@/lib/utils/rut";
+import { emitDemoEvent, useDemoMode } from "@/components/demo/DemoModeProvider";
 import {
   CalendarDaysIcon,
   ClockIcon,
@@ -141,6 +142,7 @@ function getFechaHoyIso(): string {
 }
 
 export default function PortalPacientePage() {
+  const { isDemoActive, currentStep } = useDemoMode();
   // Pestaña principal: "RESERVAR" o "ADMINISTRAR"
   const [modoPrincipal, setModoPrincipal] = useState<"RESERVAR" | "ADMINISTRAR">("RESERVAR");
 
@@ -313,6 +315,7 @@ export default function PortalPacientePage() {
       setErrorReservaMsg(null);
       setCargandoBloques(true);
       setPasoActual(3);
+      emitDemoEvent("portal-step-3");
 
       try {
         const esMayor = pacienteActivo?.es_adulto_mayor ?? false;
@@ -356,6 +359,7 @@ export default function PortalPacientePage() {
       }
       setBloqueSeleccionado(bloque);
       setBloqueoSegundos(Number(data.ttl_segundos) || 120);
+      emitDemoEvent("portal-bloque-retenido");
     } catch {
       setErrorReservaMsg("No fue posible retener el horario. Intente nuevamente.");
     } finally {
@@ -447,6 +451,7 @@ export default function PortalPacientePage() {
 
       setPacienteActivo(paciente);
       setPasoActual(2);
+      emitDemoEvent("portal-step-2");
       consultarCuposEspecialidades(paciente.es_adulto_mayor, fechaSeleccionada);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error de conexión con el servidor.";
@@ -496,6 +501,7 @@ export default function PortalPacientePage() {
 
       setComprobanteGenerado(comprobante);
       setPasoActual(4);
+      emitDemoEvent("portal-step-4");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al procesar la reserva";
       setErrorReservaMsg(msg);
@@ -824,7 +830,10 @@ export default function PortalPacientePage() {
                 {/* PASO 1: Identificación del Paciente (RUT)                   */}
                 {/* ========================================================== */}
                 {pasoActual === 1 && (
-                  <div className="portal-step1-container">
+                  <div
+                    className="portal-step1-container"
+                    data-demo-target="portal-step1-identificacion"
+                  >
                     
                     {/* Selector: "¿Para quién es la hora?" */}
                     <div className="portal-target-selector-box">
@@ -975,7 +984,7 @@ export default function PortalPacientePage() {
                         />
                       </button>
 
-                      {mostrarPanelPrueba && (
+                      {(mostrarPanelPrueba || (isDemoActive && currentStep.id === "act2-rut-elena")) && (
                         <div className="portal-demo-grid">
                           <button
                             type="button"
@@ -1111,6 +1120,9 @@ export default function PortalPacientePage() {
                           <div
                             key={esp.codigo}
                             id={`card-especialidad-${esp.codigo.toLowerCase()}`}
+                            data-demo-target={
+                              esp.codigo === "MEDICINA_GENERAL" ? "portal-esp-medicina" : undefined
+                            }
                             onClick={() => tieneCupos && seleccionarEspecialidad(esp.codigo)}
                             className={`${
                               tieneCupos ? "portal-esp-card" : "portal-esp-card-disabled"
@@ -1353,7 +1365,7 @@ export default function PortalPacientePage() {
                         </p>
                       </div>
                     ) : (
-                      <div className="portal-prof-list">
+                      <div className="portal-prof-list" data-demo-target="portal-bloques-grid">
                         {profesionalesConBloques.map((item) => (
                           <div
                             key={`${item.profesional.id}_${item.fecha}`}
@@ -1481,6 +1493,7 @@ export default function PortalPacientePage() {
                         <button
                           type="button"
                           id="btn-confirmar-reserva"
+                          data-demo-target="portal-btn-confirmar"
                           disabled={confirmandoReserva}
                           onClick={handleConfirmarReserva}
                           className="portal-confirm-btn"

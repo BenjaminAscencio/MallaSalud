@@ -31,6 +31,7 @@ export type IvrStep =
   | "ELIGIENDO_HORA_FRANJA"
   | "CONFIRMANDO_SUGERENCIA"
   | "CONFIRMANDO_REAGENDAMIENTO"
+  | "ELIGIENDO_HORA_REAGENDAMIENTO"
   | "COMPLETADO";
 
 export type IvrFranja = "MANANA" | "MEDIA_MANANA" | "TARDE" | "PRIMERA_DISPONIBLE";
@@ -78,7 +79,9 @@ export interface IvrCallSession {
   citaExistenteCodigo?: string;
   bloqueReagendarId?: string;
   horaReagendar?: string;
+  opcionesReagendar?: IvrFranjaOption[];
   intentCancelacion?: boolean;
+  erroresConsecutivos?: number;
   horaSolicitada?: string;
   profesionalNombre?: string;
   especialidad?: Especialidad;
@@ -120,6 +123,7 @@ export interface VerificarOAgendarResult {
   citaExistenteId?: string;
   bloqueReagendarId?: string;
   horaReagendar?: string;
+  opcionesReagendar?: IvrFranjaOption[];
   codigoReserva?: string;
   smsEnviadoTwilio?: boolean;
   message?: string;

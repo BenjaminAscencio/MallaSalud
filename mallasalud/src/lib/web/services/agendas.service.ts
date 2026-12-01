@@ -25,6 +25,7 @@ export interface GenerarAgendaDTO {
   hora_fin: string;     // "HH:MM" ej: "17:00"
   duracion_bloque_min: number; // ej: 20
   porcentaje_cuota_mayor?: number; // ej: 30
+  bloques_seleccionados?: string[]; // Lista opcional de horas "HH:MM" habilitadas
 }
 
 /**
@@ -373,11 +374,12 @@ export async function generarAgendaConBloques(dto: GenerarAgendaDTO) {
   const COLACION_FIN = 14 * 60;    // 840
 
   interface BloqueTemporal {
+    hora_str: string;
     hora_inicio: Date;
     hora_fin: Date;
   }
 
-  const bloquesParaCrear: BloqueTemporal[] = [];
+  let bloquesParaCrear: BloqueTemporal[] = [];
   let currentMin = minInicio;
 
   while (currentMin + dto.duracion_bloque_min <= minFin) {
@@ -391,12 +393,21 @@ export async function generarAgendaConBloques(dto: GenerarAgendaDTO) {
       const hFinStr = `${String(Math.floor(blockEndMin / 60)).padStart(2, "0")}:${String(blockEndMin % 60).padStart(2, "0")}`;
 
       bloquesParaCrear.push({
+        hora_str: hIniStr,
         hora_inicio: construirTimestamp(fechaNorm, hIniStr),
         hora_fin: construirTimestamp(fechaNorm, hFinStr),
       });
     }
 
     currentMin += dto.duracion_bloque_min;
+  }
+
+  if (Array.isArray(dto.bloques_seleccionados)) {
+    const habilitados = new Set(dto.bloques_seleccionados.map((h) => String(h).trim()));
+    bloquesParaCrear = bloquesParaCrear.filter((b) => habilitados.has(b.hora_str));
+    if (bloquesParaCrear.length === 0) {
+      throw new AgendaValidationError("Debe habilitar al menos un bloque horario para publicar la agenda.");
+    }
   }
 
   if (bloquesParaCrear.length === 0) {

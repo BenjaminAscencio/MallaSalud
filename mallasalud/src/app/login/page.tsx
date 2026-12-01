@@ -1,16 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { LockClosedIcon, ArrowLeftIcon } from "@heroicons/react/24/outline";
+import { LockClosedIcon, ArrowLeftIcon, PlayCircleIcon } from "@heroicons/react/24/outline";
+import { FontScaleControl } from "@/components/common";
+import { useDemoMode } from "@/components/demo/DemoModeProvider";
 import "./login.css";
 
 export default function LoginPage() {
+  const { status, isDemoActive, currentStep, isPreparingDb, startDemo, resumeDemo } = useDemoMode();
   const [identificador, setIdentificador] = useState("");
   const [password, setPassword] = useState("");
   const [cargando, setCargando] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const isSomeDemoStep = isDemoActive && currentStep.id === "act1-login-some";
+  const isDoctorDemoStep = isDemoActive && currentStep.id === "act4-login-doc";
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("mallasalud_theme");
+    if (savedTheme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +77,7 @@ export default function LoginPage() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="login-brand">
             <div className="login-logo-box">
               <Image
@@ -82,109 +97,161 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <Link
-            href="/"
-            className="text-xs font-medium text-teal-primary dark:text-teal-accent hover:underline inline-flex items-center gap-1"
-          >
-            <ArrowLeftIcon className="w-3.5 h-3.5" />
-            Portal Paciente
-          </Link>
+          <div className="flex items-center gap-2">
+            <FontScaleControl compact />
+            <Link
+              href="/"
+              className="text-xs font-medium text-teal-primary dark:text-teal-accent hover:underline inline-flex items-center gap-1"
+            >
+              <ArrowLeftIcon className="w-3.5 h-3.5" />
+              Portal
+            </Link>
+          </div>
         </div>
 
-        <div className="p-3 rounded-xl bg-slate-50 dark:bg-surface-dark-bg border border-border-subtle dark:border-border-dark text-xs text-text-muted dark:text-text-dark-muted">
-          Acceso restringido a personal administrativo <strong>SOME</strong> (Agendas, Ventanilla y Monitor Telefónico IVR) y <strong>Profesionales de Salud</strong> en Box Clínico.
-        </div>
+        <p className="login-intro">
+          Acceso para personal administrativo <strong>SOME</strong> y <strong>Profesionales de Salud</strong> en Box Clínico.
+        </p>
 
-        <form onSubmit={handleSubmit} className="login-form">
-          <div>
-            <label htmlFor="login-identificador" className="login-label">
-              Correo Institucional o RUT
-            </label>
-            <input
-              id="login-identificador"
-              type="text"
-              value={identificador}
-              onChange={(e) => setIdentificador(e.target.value)}
-              placeholder="Ej: some@cesfam.cl o 14258369-0"
-              className="login-input"
-              required
-              autoComplete="username"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="login-password" className="login-label">
-              Contraseña
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Ingrese su contraseña"
-              className="login-input"
-              required
-              autoComplete="current-password"
-            />
-          </div>
-
-          {errorMsg && (
-            <div id="login-error-box" className="login-error" role="alert">
-              {errorMsg}
+        <div
+          data-demo-target={
+            isSomeDemoStep
+              ? "login-some-form"
+              : isDoctorDemoStep
+              ? "login-doctor-form"
+              : undefined
+          }
+          className="space-y-4 rounded-xl"
+        >
+          <form onSubmit={handleSubmit} className="login-form">
+            <div>
+              <label htmlFor="login-identificador" className="login-label">
+                Correo Institucional o RUT
+              </label>
+              <input
+                id="login-identificador"
+                type="text"
+                value={identificador}
+                onChange={(e) => setIdentificador(e.target.value)}
+                placeholder="Ej: some@cesfam.cl o 14258369-0"
+                className="login-input"
+                required
+                autoComplete="username"
+              />
             </div>
-          )}
 
-          <button
-            id="btn-login-submit"
-            type="submit"
-            disabled={cargando}
-            className="login-submit"
-          >
-            <LockClosedIcon className="w-4 h-4" />
-            <span>{cargando ? "Verificando acceso..." : "Ingresar a Intranet"}</span>
-          </button>
-        </form>
+            <div>
+              <label htmlFor="login-password" className="login-label">
+                Contraseña
+              </label>
+              <input
+                id="login-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Ingrese su contraseña"
+                className="login-input"
+                required
+                autoComplete="current-password"
+              />
+            </div>
 
-        <details className="login-details">
-          <summary className="login-details-summary">
-            Credenciales de evaluación (Modo Demo)
-          </summary>
-          <div className="mt-2.5 space-y-1.5">
+            {errorMsg && (
+              <div id="login-error-box" className="login-error" role="alert">
+                {errorMsg}
+              </div>
+            )}
+
             <button
-              type="button"
-              onClick={() => rellenarDemo("some@cesfam.cl", "Some2026!")}
-              className="login-demo-btn"
+              id="btn-login-submit"
+              type="submit"
+              disabled={cargando}
+              className="login-submit"
             >
-              <span>
-                <strong className="text-teal-primary dark:text-teal-accent">SOME Admin:</strong>{" "}
-                some@cesfam.cl
-              </span>
-              <span className="font-mono text-[10px] text-text-subtle">Some2026!</span>
+              <LockClosedIcon className="w-4 h-4" />
+              <span>{cargando ? "Verificando acceso..." : "Ingresar a Intranet"}</span>
             </button>
+          </form>
+
+          <details className="login-details" open={isSomeDemoStep || isDoctorDemoStep || undefined}>
+            <summary className="login-details-summary">
+              Credenciales de evaluación rápida
+            </summary>
+            <div className="mt-2.5 space-y-1.5">
+              <button
+                type="button"
+                disabled={isDoctorDemoStep}
+                onClick={() => rellenarDemo("some@cesfam.cl", "Some2026!")}
+                className={`login-demo-btn ${
+                  isSomeDemoStep
+                    ? "border-teal-primary ring-2 ring-teal-primary/30 bg-mint-pale/40 dark:bg-surface-dark-accent"
+                    : isDoctorDemoStep
+                    ? "opacity-40 cursor-not-allowed"
+                    : ""
+                }`}
+              >
+                <span>
+                  <strong className="text-teal-primary dark:text-teal-accent">SOME Admin:</strong>{" "}
+                  some@cesfam.cl
+                </span>
+                <span className="font-mono text-[10px] text-text-subtle">Some2026!</span>
+              </button>
+              <button
+                type="button"
+                disabled={isSomeDemoStep}
+                onClick={() => rellenarDemo("carlos.munoz@cesfam.cl", "Doctor2026!")}
+                className={`login-demo-btn ${
+                  isDoctorDemoStep
+                    ? "border-teal-primary ring-2 ring-teal-primary/30 bg-mint-pale/40 dark:bg-surface-dark-accent"
+                    : isSomeDemoStep
+                    ? "opacity-40 cursor-not-allowed"
+                    : ""
+                }`}
+              >
+                <span>
+                  <strong className="text-teal-primary dark:text-teal-accent">Box 101 Médico:</strong>{" "}
+                  carlos.munoz@cesfam.cl
+                </span>
+                <span className="font-mono text-[10px] text-text-subtle">Doctor2026!</span>
+              </button>
+              <button
+                type="button"
+                disabled={isSomeDemoStep || isDoctorDemoStep}
+                onClick={() => rellenarDemo("valentina.silva@cesfam.cl", "Doctor2026!")}
+                className={`login-demo-btn ${
+                  isSomeDemoStep || isDoctorDemoStep ? "opacity-40 cursor-not-allowed" : ""
+                }`}
+              >
+                <span>
+                  <strong className="text-teal-primary dark:text-teal-accent">Box 102 Médico:</strong>{" "}
+                  valentina.silva@cesfam.cl
+                </span>
+                <span className="font-mono text-[10px] text-text-subtle">Doctor2026!</span>
+              </button>
+            </div>
+          </details>
+        </div>
+
+        {status !== "active" && (
+          <div className="pt-2 border-t border-border-subtle dark:border-border-dark flex items-center justify-between text-xs text-text-muted dark:text-text-dark-muted">
+            <span>Presentación de Defensa</span>
             <button
               type="button"
-              onClick={() => rellenarDemo("carlos.munoz@cesfam.cl", "Doctor2026!")}
-              className="login-demo-btn"
+              onClick={() => (status === "paused" ? resumeDemo() : startDemo())}
+              disabled={isPreparingDb}
+              className="inline-flex items-center gap-1 font-semibold text-teal-primary dark:text-teal-accent hover:underline cursor-pointer disabled:opacity-50"
             >
+              <PlayCircleIcon className="w-4 h-4" />
               <span>
-                <strong className="text-teal-primary dark:text-teal-accent">Box 101 Médico:</strong>{" "}
-                carlos.munoz@cesfam.cl
+                {isPreparingDb
+                  ? "Preparando BD..."
+                  : status === "paused"
+                  ? "Reanudar Demo Guiada"
+                  : "Iniciar Modo Demo"}
               </span>
-              <span className="font-mono text-[10px] text-text-subtle">Doctor2026!</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => rellenarDemo("valentina.silva@cesfam.cl", "Doctor2026!")}
-              className="login-demo-btn"
-            >
-              <span>
-                <strong className="text-teal-primary dark:text-teal-accent">Box 102 Médico:</strong>{" "}
-                valentina.silva@cesfam.cl
-              </span>
-              <span className="font-mono text-[10px] text-text-subtle">Doctor2026!</span>
             </button>
           </div>
-        </details>
+        )}
       </div>
     </div>
   );

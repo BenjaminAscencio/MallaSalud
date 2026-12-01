@@ -4,17 +4,17 @@
   @apply w-full font-sans transition-colors duration-200;
 }
 
-/* 1. Cabecera Institucional Sobria */
+/* 1. Cabecera Institucional Sobria y Compacta */
 .portal-hero {
-  @apply print:hidden bg-surface-bg dark:bg-surface-dark-bg border-b border-border-subtle dark:border-border-dark pt-6 pb-12 px-4 sm:px-6 lg:px-8;
+  @apply print:hidden bg-surface-bg dark:bg-surface-dark-bg border-b border-border-subtle dark:border-border-dark pt-5 pb-9 px-4 sm:px-6 lg:px-8;
 }
 
 .portal-hero-inner {
-  @apply max-w-5xl mx-auto text-left sm:text-center space-y-2.5;
+  @apply max-w-4xl mx-auto text-left sm:text-center space-y-2;
 }
 
 .portal-hero-title {
-  @apply text-2xl sm:text-3xl lg:text-4xl font-bold text-text-main dark:text-text-dark-main tracking-tight;
+  @apply text-2xl sm:text-3xl font-bold text-text-main dark:text-text-dark-main tracking-tight;
 }
 
 .portal-hero-highlight {
@@ -31,11 +31,11 @@
 
 /* 2. Contenedor Principal de Agendamiento */
 .portal-main-section {
-  @apply max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 pb-14 print:mt-0 print:pb-0 print:px-0;
+  @apply max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-5 pb-12 print:mt-0 print:pb-0 print:px-0;
 }
 
 .portal-main-card {
-  @apply bg-white dark:bg-surface-dark border border-border-subtle dark:border-border-dark rounded-xl shadow-xs overflow-hidden transition-all print:border-none print:shadow-none print:rounded-none;
+  @apply bg-white dark:bg-surface-dark border border-border-subtle dark:border-border-dark rounded-2xl shadow-xs overflow-hidden transition-all print:border-none print:shadow-none print:rounded-none;
 }
 
 .portal-mode-tabs {
@@ -681,19 +681,19 @@
 }
 
 .portal-slots-grid {
-  @apply grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2;
+  @apply grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5;
 }
 
 .portal-slot-pill-selected {
-  @apply min-h-[48px] py-2 px-3 rounded-lg border-2 text-center transition-colors cursor-pointer relative flex flex-col items-center justify-center bg-teal-primary text-white border-teal-primary font-bold;
+  @apply min-h-[52px] py-2.5 px-3 rounded-xl border-2 text-center transition-colors cursor-pointer relative flex flex-col items-center justify-center bg-teal-primary text-white border-teal-primary font-bold;
 }
 
 .portal-slot-pill-senior {
-  @apply min-h-[48px] py-2 px-3 rounded-lg border text-center transition-colors cursor-pointer relative flex flex-col items-center justify-center bg-amber-50/60 dark:bg-amber-950/25 border-amber-300 dark:border-amber-700/70 text-text-main dark:text-text-dark-main hover:border-amber-500 font-semibold;
+  @apply min-h-[52px] py-2.5 px-3 rounded-xl border text-center transition-colors cursor-pointer relative flex flex-col items-center justify-center bg-amber-50/70 dark:bg-amber-950/25 border-amber-300 dark:border-amber-700/70 text-text-main dark:text-text-dark-main hover:border-amber-500 font-semibold;
 }
 
 .portal-slot-pill-general {
-  @apply min-h-[48px] py-2 px-3 rounded-lg border text-center transition-colors cursor-pointer relative flex flex-col items-center justify-center bg-white dark:bg-surface-dark-elevated border-border-subtle dark:border-border-dark-accent text-text-main dark:text-text-dark-main hover:border-teal-primary font-semibold;
+  @apply min-h-[52px] py-2.5 px-3 rounded-xl border text-center transition-colors cursor-pointer relative flex flex-col items-center justify-center bg-white dark:bg-surface-dark-elevated border-border-subtle dark:border-border-dark-accent text-text-main dark:text-text-dark-main hover:border-teal-primary font-semibold;
 }
 
 .portal-slot-time {

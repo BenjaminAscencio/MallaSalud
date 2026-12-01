@@ -25,6 +25,8 @@ import {
   PhoneIncoming,
 } from "lucide-react";
 import { IvrTimeSlot, IvrCallSession, IvrTranscriptEntry } from "@/lib/ivr/types";
+import PhoneSimulator from "@/components/ivr/PhoneSimulator";
+import { emitDemoEvent, useDemoMode } from "@/components/demo/DemoModeProvider";
 
 interface RecentSmsItem {
   id: string;
@@ -39,6 +41,8 @@ interface RecentSmsItem {
 }
 
 export default function IvrPage() {
+  const { isDemoActive, currentStep: currentDemoStep } = useDemoMode();
+  const [vistaIvr, setVistaIvr] = useState<"telefono" | "consola">("telefono");
   const [webhookUrl, setWebhookUrl] = useState<string>("");
   const [phoneNumber, setPhoneNumber] = useState<string>("");
   const [isCalling, setIsCalling] = useState<boolean>(false);
@@ -55,9 +59,61 @@ export default function IvrPage() {
   const [mostrarTeclado, setMostrarTeclado] = useState<boolean>(true);
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [lastEngineUsed, setLastEngineUsed] = useState<string | null>(null);
+  const [liveCallDetected, setLiveCallDetected] = useState<boolean>(false);
 
   const consoleScrollRef = useRef<HTMLDivElement>(null);
   const prevTranscriptsLengthRef = useRef<number>(0);
+  const liveCompletedEmittedRef = useRef<boolean>(false);
+
+  // Autodetección cuando la llamada real (Twilio) termina el flujo en el Acto 3 libre
+  useEffect(() => {
+    if (!isDemoActive || currentDemoStep.id !== "act3-ivr-libre") {
+      liveCompletedEmittedRef.current = false;
+      setLiveCallDetected(false);
+      return;
+    }
+    if (liveCompletedEmittedRef.current) return;
+
+    const hasLiveIvrBooking = slots.some(
+      (s) =>
+        s.estado === "RESERVADO" &&
+        s.rut?.replace(/\./g, "").toUpperCase() === "5842319-K" &&
+        s.canalOrigen === "VOZ_IVR"
+    );
+
+    const hasLiveCompletedSession = sessions.some(
+      (s) =>
+        !s.callSid.startsWith("sim-browser") &&
+        s.step === "COMPLETADO" &&
+        (s.estadoCita === "AGENDADO" || s.estadoCita === "CANCELADO")
+    );
+
+    if (hasLiveIvrBooking || hasLiveCompletedSession) {
+      liveCompletedEmittedRef.current = true;
+      setLiveCallDetected(true);
+      emitDemoEvent("ivr-act3-completed");
+    }
+  }, [slots, sessions, isDemoActive, currentDemoStep.id]);
+
+  const emitStepDemoEvent = (step?: string, data?: any) => {
+    if (!step) return;
+    if (step === "ESPERANDO_RUT") emitDemoEvent("ivr-step-rut");
+    else if (step === "ESPERANDO_ESPECIALIDAD") emitDemoEvent("ivr-step-esp");
+    else if (step === "CONFIRMANDO_REAGENDAMIENTO") emitDemoEvent("ivr-step-reagendar");
+    else if (step === "ELIGIENDO_HORA_REAGENDAMIENTO") emitDemoEvent("ivr-step-elegir-reagendar");
+    else if (step === "COMPLETADO") {
+      emitDemoEvent("ivr-completed");
+      const estado = data?.reservaData?.status || data?.activeSessions?.[0]?.estadoCita;
+      if (
+        (estado === "AGENDADO" || estado === "CANCELADO") &&
+        !liveCompletedEmittedRef.current
+      ) {
+        liveCompletedEmittedRef.current = true;
+        setLiveCallDetected(true);
+        emitDemoEvent("ivr-act3-completed");
+      }
+    }
+  };
 
   // Autodetectar el host si está corriendo a través de túnel público
   useEffect(() => {
@@ -137,6 +193,8 @@ export default function IvrPage() {
 
   // Iniciar llamada telefónica real vía Twilio
   const handleStartCall = async () => {
+    liveCompletedEmittedRef.current = false;
+    setLiveCallDetected(false);
     setIsCalling(true);
     setCallStatusMessage("Marcando a tu celular vía Twilio Voice...");
     try {
@@ -212,12 +270,15 @@ export default function IvrPage() {
     "ELIGIENDO_HORA_FRANJA",
     "CONFIRMANDO_SUGERENCIA",
     "CONFIRMANDO_REAGENDAMIENTO",
+    "ELIGIENDO_HORA_REAGENDAMIENTO",
     "COMPLETADO",
   ]);
   const isSingleDigitStep = singleDigitSteps.has(currentStep);
 
   // Limpiar historial visual para probar otra llamada sin reiniciar la BD
   const handleClearFlow = async () => {
+    liveCompletedEmittedRef.current = false;
+    setLiveCallDetected(false);
     setSessions([]);
     setLastEngineUsed(null);
     setDtmfBuffer("");
@@ -253,6 +314,7 @@ export default function IvrPage() {
       if (data.slots) setSlots(data.slots);
       if (data.activeSessions) setSessions(data.activeSessions);
       if (data.recentSms) setRecentSms(data.recentSms);
+      if (res.ok) emitDemoEvent("ivr-welcome");
     } catch (err) {
       console.error(err);
     } finally {
@@ -285,6 +347,7 @@ export default function IvrPage() {
       if (data.activeSessions) setSessions(data.activeSessions);
       if (data.recentSms) setRecentSms(data.recentSms);
       setDtmfBuffer("");
+      if (res.ok) emitStepDemoEvent(data.step, data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -331,6 +394,7 @@ export default function IvrPage() {
       if (data.activeSessions) setSessions(data.activeSessions);
       if (data.recentSms) setRecentSms(data.recentSms);
       setSimText("");
+      if (res.ok) emitStepDemoEvent(data.step, data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -366,27 +430,360 @@ export default function IvrPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="group"
+              aria-label="Modo de vista telefónica"
+              className="inline-flex items-center rounded-lg bg-slate-100 dark:bg-surface-dark-bg border border-border-subtle dark:border-border-dark-subtle p-0.5 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => setVistaIvr("telefono")}
+                aria-pressed={vistaIvr === "telefono"}
+                className={`px-3 py-1 rounded-md font-semibold transition cursor-pointer ${
+                  vistaIvr === "telefono"
+                    ? "bg-teal-primary text-white shadow-2xs"
+                    : "text-text-muted dark:text-text-dark-muted hover:text-text-main"
+                }`}
+              >
+                Teléfono Simulado
+              </button>
+              <button
+                type="button"
+                onClick={() => setVistaIvr("consola")}
+                aria-pressed={vistaIvr === "consola"}
+                className={`px-3 py-1 rounded-md font-semibold transition cursor-pointer ${
+                  vistaIvr === "consola"
+                    ? "bg-teal-primary text-white shadow-2xs"
+                    : "text-text-muted dark:text-text-dark-muted hover:text-text-main"
+                }`}
+              >
+                Consola Twilio Real
+              </button>
+            </div>
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-bg dark:bg-surface-dark-bg border border-border-subtle dark:border-border-dark-subtle text-xs">
               <span className="w-2.5 h-2.5 rounded-full bg-teal-primary dark:bg-teal-accent ivr-badge-pulse"></span>
               <span className="text-text-main dark:text-text-dark-main font-medium">
-                BD PostgreSQL en vivo (1.5s)
+                BD en vivo (1.5s)
               </span>
             </div>
-            <button
-              onClick={handleResetSchedule}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-surface-dark-bg hover:bg-mint-lightest dark:hover:bg-surface-dark-muted text-text-main dark:text-mint-pale border border-border-subtle dark:border-border-dark-subtle transition cursor-pointer"
-              title="Liberar citas y restaurar bloques de prueba en la base de datos"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-teal-primary dark:text-teal-accent" />
-              Reiniciar Horas en BD
-            </button>
+            {vistaIvr === "consola" && !isDemoActive && (
+              <button
+                onClick={handleResetSchedule}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-surface-dark-bg hover:bg-mint-lightest dark:hover:bg-surface-dark-muted text-text-main dark:text-mint-pale border border-border-subtle dark:border-border-dark-subtle transition cursor-pointer"
+                title="Liberar citas y restaurar bloques de prueba en la base de datos"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-teal-primary dark:text-teal-accent" />
+                Reiniciar Horas en BD
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* CONTENEDOR PRINCIPAL */}
-      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 space-y-6 flex-1">
-        {/* PANEL SUPERIOR: CONEXIÓN TELEFÓNICA CLOUD Y GUÍA */}
+      <div
+        data-demo-target="ivr-dual-stage"
+        className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 space-y-5 flex-1"
+      >
+        {isDemoActive && (
+          <div className="rounded-xl bg-white dark:bg-surface-dark-bg border border-border-subtle dark:border-border-dark-subtle px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted dark:text-text-dark-muted">
+                Prueba Telefónica Libre:
+              </span>
+              <div className="inline-flex items-center rounded-lg bg-slate-100 dark:bg-surface-dark-card p-0.5 text-xs border border-border-subtle dark:border-border-dark-subtle">
+                <button
+                  type="button"
+                  onClick={() => setVistaIvr("telefono")}
+                  className={`px-3 py-1 rounded-md font-semibold transition cursor-pointer ${
+                    vistaIvr === "telefono"
+                      ? "bg-teal-primary text-white shadow-2xs"
+                      : "text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  Teléfono Simulado (Web)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVistaIvr("consola")}
+                  className={`px-3 py-1 rounded-md font-semibold transition cursor-pointer ${
+                    vistaIvr === "consola"
+                      ? "bg-teal-primary text-white shadow-2xs"
+                      : "text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  Llamada Real (Twilio)
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-md bg-mint-lightest dark:bg-surface-dark-card border border-border-subtle font-mono text-[11px] font-semibold text-teal-primary dark:text-mint-pale">
+                Elena · 5.842.319-K · DTMF 5842319*#
+              </span>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                  liveCallDetected
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : "bg-slate-50 text-text-muted border-border-subtle"
+                }`}
+              >
+                {liveCallDetected ? "Gestión IVR completada" : "Esperando gestión IVR..."}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {isDemoActive && vistaIvr === "consola" ? (
+          <div
+            data-demo-target="ivr-live-panel"
+            className="space-y-5"
+          >
+            {/* Tarjeta superior: Prueba en Vivo + RUT visible + Plan B */}
+            <div className="ivr-card p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-border-subtle dark:border-border-dark-subtle">
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-teal-primary/10 dark:bg-teal-accent/15 flex items-center justify-center shrink-0">
+                    <PhoneCall className="w-5 h-5 text-teal-primary dark:text-teal-accent" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-bold text-text-main dark:text-text-dark-main">
+                        Prueba en Vivo — Llamada Real Twilio
+                      </h2>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                          liveCallDetected
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                            : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800"
+                        }`}
+                      >
+                        {liveCallDetected
+                          ? "Llamada completada y detectada en BD"
+                          : "Esperando llamada real (detección cada 1.5s)"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-text-muted dark:text-text-dark-muted mt-1">
+                      Inicia una llamada hacia tu teléfono real o llama al número Twilio. Al finalizar el flujo, la demo avanzará automáticamente al Box Médico.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setVistaIvr("telefono")}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-border-subtle dark:border-border-dark-subtle bg-white dark:bg-surface-dark-bg hover:bg-mint-lightest text-text-main dark:text-text-dark-main transition cursor-pointer"
+                >
+                  Cambiar a Teléfono Simulado
+                </button>
+              </div>
+
+              {/* Banner RUT visible para dictar o marcar */}
+              <div className="mt-4 rounded-xl bg-mint-lightest dark:bg-surface-dark-bg border border-teal-primary/25 dark:border-teal-accent/30 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <User className="w-4 h-4 text-teal-primary dark:text-teal-accent shrink-0" />
+                  <div className="text-xs">
+                    <span className="font-semibold text-text-muted dark:text-text-dark-muted">
+                      Paciente Demo:
+                    </span>{" "}
+                    <strong className="text-text-main dark:text-text-dark-main">
+                      Elena González Rojas
+                    </strong>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-surface-dark-card border border-border-subtle dark:border-border-dark-subtle font-bold text-teal-primary dark:text-mint-pale">
+                    RUT Voz: 5.842.319-K
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-surface-dark-card border border-border-subtle dark:border-border-dark-subtle font-bold text-text-main dark:text-text-dark-main">
+                    DTMF Teclado: 5842319*#
+                  </span>
+                </div>
+              </div>
+
+              {/* Controles de llamada real */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-5">
+                <div className="space-y-3 rounded-xl border border-border-subtle dark:border-border-dark-subtle p-4 bg-white dark:bg-surface-dark-bg/50">
+                  <div className="text-xs font-bold uppercase tracking-wider text-text-muted dark:text-text-dark-muted flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5 text-teal-primary" />
+                    1. Llamar a tu celular desde Twilio
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-text-muted dark:text-text-dark-muted mb-1">
+                        Tu Teléfono (+569...)
+                      </label>
+                      <input
+                        type="text"
+                        value={phoneNumber}
+                        onChange={(e) => setPhoneNumber(e.target.value)}
+                        placeholder="+56912345678"
+                        className="w-full px-3 py-2 rounded-lg text-xs font-mono border border-border-subtle dark:border-border-dark-subtle bg-surface-bg dark:bg-surface-dark-bg text-text-main dark:text-text-dark-main"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-text-muted dark:text-text-dark-muted mb-1">
+                        Webhook Público (Cloudflare / Ngrok)
+                      </label>
+                      <input
+                        type="text"
+                        value={webhookUrl}
+                        onChange={(e) => setWebhookUrl(e.target.value)}
+                        placeholder="https://...trycloudflare.com"
+                        className="w-full px-3 py-2 rounded-lg text-xs font-mono border border-border-subtle dark:border-border-dark-subtle bg-surface-bg dark:bg-surface-dark-bg text-text-main dark:text-text-dark-main"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleStartCall}
+                      disabled={isCalling || !phoneNumber || !webhookUrl}
+                      className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-teal-primary hover:bg-teal-hover text-white transition cursor-pointer disabled:opacity-50"
+                    >
+                      <PhoneCall className="w-4 h-4" />
+                      {isCalling ? "Marcando..." : "Llamarme Ahora (Twilio Real)"}
+                    </button>
+                    {twilioFromNumber && (
+                      <button
+                        type="button"
+                        onClick={handleConfigureInbound}
+                        disabled={configuringInbound || !webhookUrl}
+                        className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-border-subtle dark:border-border-dark-subtle bg-surface-bg hover:bg-mint-lightest text-text-main transition cursor-pointer disabled:opacity-50"
+                      >
+                        <PhoneIncoming className="w-3.5 h-3.5 text-teal-primary" />
+                        {configuringInbound ? "Configurando..." : `Entrantes (${twilioFromNumber})`}
+                      </button>
+                    )}
+                  </div>
+
+                  {callStatusMessage && (
+                    <div className="text-xs px-3 py-2 rounded-lg bg-mint-lightest dark:bg-surface-dark-bg border border-border-subtle dark:border-border-dark-subtle text-text-main dark:text-text-dark-main">
+                      {callStatusMessage}
+                    </div>
+                  )}
+
+                  <div className="text-[11px] text-text-muted dark:text-text-dark-muted leading-relaxed pt-1">
+                    <strong>Pasos al contestar:</strong> Si Twilio reproduce aviso de cuenta Trial, presiona{" "}
+                    <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold">
+                      1
+                    </kbd>
+                    . Luego elige{" "}
+                    <strong>1</strong> (Medicina General), dicta o marca el RUT{" "}
+                    <strong className="font-mono">5842319*#</strong>, elige{" "}
+                    <strong>1</strong> (Reagendar) y escoge uno de los 4 horarios sugeridos.
+                  </div>
+                </div>
+
+                {/* Estado y transcripción en vivo */}
+                <div className="space-y-3 rounded-xl border border-border-subtle dark:border-border-dark-subtle p-4 bg-white dark:bg-surface-dark-bg/50 flex flex-col">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-bold uppercase tracking-wider text-text-muted dark:text-text-dark-muted flex items-center gap-1.5">
+                      <Stethoscope className="w-3.5 h-3.5 text-teal-primary" />
+                      2. Progreso en vivo &amp; Agenda Medicina General
+                    </div>
+                    {activeSession && !activeSession.callSid.startsWith("sim-browser") && (
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-teal-primary/10 text-teal-primary font-semibold">
+                        Paso: {activeSession.step}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Transcripción resumida */}
+                  <div className="flex-1 min-h-[120px] max-h-[180px] overflow-y-auto space-y-2 rounded-lg bg-surface-bg dark:bg-surface-dark-bg p-3 border border-border-subtle dark:border-border-dark-subtle text-xs">
+                    {allTranscripts.length === 0 ? (
+                      <p className="text-text-muted dark:text-text-dark-muted italic">
+                        Aún no hay transcripción de llamada activa. Inicia la llamada o marca al número Twilio.
+                      </p>
+                    ) : (
+                      allTranscripts.slice(-6).map((t, idx) => (
+                        <div
+                          key={idx}
+                          className={`p-2 rounded-lg ${
+                            t.speaker === "user"
+                              ? "bg-teal-primary text-white ml-6"
+                              : "bg-white dark:bg-surface-dark-card border border-border-subtle dark:border-border-dark-subtle mr-6"
+                          }`}
+                        >
+                          <span className="text-[10px] font-bold uppercase opacity-75 block mb-0.5">
+                            {t.speaker === "user" ? "Paciente" : "Asistente CESFAM"}
+                          </span>
+                          <span>{t.text}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Estado de citas de Elena / SMS recientes */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-lg border border-border-subtle dark:border-border-dark-subtle p-2.5 bg-surface-bg dark:bg-surface-dark-bg">
+                      <div className="font-bold text-[11px] text-text-muted dark:text-text-dark-muted mb-1 flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-teal-primary" />
+                        Citas Doña Elena hoy
+                      </div>
+                      {slots.filter(
+                        (s) =>
+                          s.estado === "RESERVADO" &&
+                          s.rut?.replace(/\./g, "").toUpperCase() === "5842319-K"
+                      ).length === 0 ? (
+                        <p className="text-[11px] text-text-muted">Sin cita activa detectada.</p>
+                      ) : (
+                        slots
+                          .filter(
+                            (s) =>
+                              s.estado === "RESERVADO" &&
+                              s.rut?.replace(/\./g, "").toUpperCase() === "5842319-K"
+                          )
+                          .map((s) => (
+                            <div
+                              key={s.id}
+                              className="flex items-center justify-between font-mono text-[11px] text-text-main dark:text-text-dark-main"
+                            >
+                              <span>
+                                {s.hora} · {s.especialidad}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-teal-primary/10 text-teal-primary font-bold">
+                                {s.canalOrigen}
+                              </span>
+                            </div>
+                          ))
+                      )}
+                    </div>
+
+                    <div className="rounded-lg border border-border-subtle dark:border-border-dark-subtle p-2.5 bg-surface-bg dark:bg-surface-dark-bg">
+                      <div className="font-bold text-[11px] text-text-muted dark:text-text-dark-muted mb-1 flex items-center gap-1">
+                        <MessageSquare className="w-3 h-3 text-teal-primary" />
+                        Último SMS Confirmación
+                      </div>
+                      {recentSms[0] ? (
+                        <p className="text-[11px] text-text-main dark:text-text-dark-main line-clamp-2">
+                          {recentSms[0].cuerpo_mensaje}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-text-muted">Esperando SMS de confirmación...</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : vistaIvr === "telefono" ? (
+          <PhoneSimulator
+            slots={slots}
+            sessions={sessions}
+            recentSms={recentSms}
+            dtmfBuffer={dtmfBuffer}
+            setDtmfBuffer={setDtmfBuffer}
+            isSimulating={isSimulating}
+            onStartWelcome={handleStartWelcome}
+            onSendDtmf={handleSendDtmf}
+            onClearFlow={handleClearFlow}
+          />
+        ) : (
+          <>
+            {/* PANEL SUPERIOR: CONEXIÓN TELEFÓNICA CLOUD Y GUÍA */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 ivr-card p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
@@ -1102,6 +1499,8 @@ export default function IvrPage() {
             </div>
           )}
         </section>
+          </>
+        )}
       </div>
     </div>
   );

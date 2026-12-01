@@ -12,23 +12,37 @@ import { IvrExpectedInput, IvrInteractionMode, IvrStep } from "@/lib/ivr/types";
 
 const VoiceResponse = twilio.twiml.VoiceResponse;
 
-const TWILIO_VOICE = (process.env.TWILIO_VOICE_NAME || "Polly.Mia-Neural") as any;
-const TWILIO_LANG = (process.env.TWILIO_VOICE_LANGUAGE || "es-MX") as any;
+const TWILIO_VOICE = (process.env.TWILIO_VOICE_NAME || "Polly.Lupe-Neural") as any;
+const TWILIO_LANG = (process.env.TWILIO_VOICE_LANGUAGE || "es-US") as any;
 
 const SAY_OPTIONS = {
   voice: TWILIO_VOICE,
   language: TWILIO_LANG,
 };
 
+function prepararTextoParaVoz(texto: string): string {
+  return (texto || "")
+    .replace(/\bMS-([A-Z0-9]+)\b/gi, "MS guion $1")
+    .replace(/Dr\(a\)\./gi, "Doctor");
+}
+
+function decirConProsodia(parent: any, texto: string) {
+  const sayNode = parent.say(SAY_OPTIONS);
+  sayNode.prosody({ rate: "104%" }, prepararTextoParaVoz(texto));
+  return sayNode;
+}
+
 const TELEPHONY_HINTS =
-  "RUT, mi RUT es, medicina general, dental, matroneria, manana, media manana, tarde, primera disponible, antes, despues, cancelar, anular, reagendar, repetir, si, no, guion, ka, cero, uno, dos, tres, cuatro, cinco, seis, siete, ocho, nueve";
+  "RUT, mi RUT es, medicina general, dental, matroneria, manana, media manana, tarde, una de la tarde, dos de la tarde, tres de la tarde, diez veinte, diez cuarenta, once veinte, once cuarenta, que horas tiene disponible, horarios disponibles, en la tarde, en la manana, primera disponible, antes, despues, cancelar, anular, reagendar, repetir, si, no, guion, ka, cero, uno, dos, tres, cuatro, cinco, seis, siete, ocho, nueve";
 
 const SINGLE_DIGIT_STEPS = new Set<IvrStep>([
+  "INICIO",
   "ESPERANDO_ESPECIALIDAD",
   "ESPERANDO_FRANJA",
   "ELIGIENDO_HORA_FRANJA",
   "CONFIRMANDO_SUGERENCIA",
   "CONFIRMANDO_REAGENDAMIENTO",
+  "ELIGIENDO_HORA_REAGENDAMIENTO",
   "COMPLETADO",
 ]);
 
@@ -118,8 +132,8 @@ export async function POST(req: Request) {
         session.estadoCita === "AGENDADO" ||
         session.estadoCita === "CANCELADO"
       ) {
-        twiml.say(
-          SAY_OPTIONS,
+        decirConProsodia(
+          twiml,
           "Tu solicitud fue procesada con éxito en CESFAM MallaSalud. Muchas gracias y hasta pronto."
         );
         twiml.hangup();
@@ -129,6 +143,25 @@ export async function POST(req: Request) {
       }
 
       if (session.transcript.length > 0) {
+        const errores = (session.erroresConsecutivos || 0) + 1;
+        if (errores >= 3) {
+          updateIvrSession(callSid, {
+            step: "COMPLETADO",
+            status: "completed",
+            erroresConsecutivos: errores,
+          });
+          decirConProsodia(
+            twiml,
+            "No recibimos respuesta tras varios intentos. Puede volver a comunicarse con CESFAM MallaSalud cuando lo necesite. Hasta luego."
+          );
+          twiml.hangup();
+          return new Response(twiml.toString(), {
+            headers: { "Content-Type": "text/xml; charset=utf-8" },
+          });
+        }
+
+        updateIvrSession(callSid, { erroresConsecutivos: errores });
+
         const expected: IvrExpectedInput =
           session.step === "ESPERANDO_RUT"
             ? "rut"
@@ -141,7 +174,7 @@ export async function POST(req: Request) {
           session.modoInteraccion === "TECLADO"
             ? "No recibimos su selección en el teclado. Por favor marque su opción nuevamente."
             : session.modoInteraccion === "VOZ"
-            ? "No logré escucharle bien. Por favor indíqueme su RUT nuevamente."
+            ? "No logré escucharle bien. Por favor indíqueme su respuesta nuevamente."
             : "No logré escucharte bien. Por favor indícame tu RUT por voz o márcalo en el teclado terminado en numeral.";
         const repregunta = session.ultimoMensajeBot || defaultRepregunta;
 
@@ -152,13 +185,8 @@ export async function POST(req: Request) {
           session.step,
           session.modoInteraccion
         );
-        gather.say(SAY_OPTIONS, repregunta);
-
-        twiml.say(
-          SAY_OPTIONS,
-          "No recibimos respuesta. Puedes volver a comunicarte con CESFAM MallaSalud cuando lo necesites. Hasta luego."
-        );
-        twiml.hangup();
+        decirConProsodia(gather, repregunta);
+        twiml.redirect({ method: "POST" }, actionUrl);
 
         return new Response(twiml.toString(), {
           headers: { "Content-Type": "text/xml; charset=utf-8" },
@@ -167,13 +195,8 @@ export async function POST(req: Request) {
 
       iniciarBienvenidaIvr(callSid, telefonoLlamada);
       const gather = crearGather(twiml, actionUrl, "open", "INICIO");
-      gather.say(SAY_OPTIONS, BIENVENIDA_IVR);
-
-      twiml.say(
-        SAY_OPTIONS,
-        "No logré captar tu solicitud. Puedes volver a comunicarte con CESFAM MallaSalud cuando lo necesites. Hasta pronto."
-      );
-      twiml.hangup();
+      decirConProsodia(gather, BIENVENIDA_IVR);
+      twiml.redirect({ method: "POST" }, actionUrl);
 
       return new Response(twiml.toString(), {
         headers: { "Content-Type": "text/xml; charset=utf-8" },
@@ -192,7 +215,7 @@ export async function POST(req: Request) {
     const modoActual = getOrCreateIvrSession(callSid).modoInteraccion;
 
     if (resultado.shouldHangup) {
-      twiml.say(SAY_OPTIONS, resultado.replyText);
+      decirConProsodia(twiml, resultado.replyText);
       twiml.hangup();
     } else {
       const gather = crearGather(
@@ -202,7 +225,7 @@ export async function POST(req: Request) {
         resultado.step,
         modoActual
       );
-      gather.say(SAY_OPTIONS, resultado.replyText);
+      decirConProsodia(gather, resultado.replyText);
       twiml.redirect({ method: "POST" }, actionUrl);
     }
 
@@ -214,8 +237,8 @@ export async function POST(req: Request) {
   } catch (error: unknown) {
     console.error("Error en webhook de voz de Twilio:", error);
     const twiml = new VoiceResponse();
-    twiml.say(
-      SAY_OPTIONS,
+    decirConProsodia(
+      twiml,
       "Ocurrió un problema momentáneo en nuestra central telefónica. Por favor intenta llamar nuevamente en unos instantes."
     );
     twiml.hangup();

@@ -431,7 +431,7 @@ async function runTests() {
       body: "CallSid=test-webhook-qa",
     });
     const twimlXml = await twimlRes.text();
-    if (twimlRes.status !== 200 || !twimlXml.includes("Polly.Mia-Neural") || !twimlXml.includes("speech dtmf")) {
+    if (twimlRes.status !== 200 || !/Polly\.[A-Za-z]+-Neural/.test(twimlXml) || !twimlXml.includes("speech dtmf")) {
       throw new Error(`TwiML inesperado: ${twimlXml}`);
     }
 

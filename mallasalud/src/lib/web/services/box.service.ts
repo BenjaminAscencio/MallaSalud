@@ -17,7 +17,11 @@ export class BoxError extends Error {
 /**
  * HU-007: Obtiene la nómina operativa del día para el profesional autenticado en Box Clínico.
  */
-export async function obtenerCitasHoyBox(profesionalId: string) {
+export async function obtenerCitasHoyBox(
+  profesionalId: string,
+  options?: { demoMode?: boolean }
+) {
+  const demoMode = options?.demoMode === true;
   const profesional = await prisma.profesional.findUnique({
     where: { id: profesionalId },
   });
@@ -88,10 +92,10 @@ export async function obtenerCitasHoyBox(profesionalId: string) {
       timestamp_atencion: c.hora_atencion ? new Date(c.hora_atencion).toISOString() : null,
       box_numero: c.bloque.agenda.box?.numero || agendasHoy[0]?.box?.numero || "Box Clínico",
       minutos_desde_inicio: minutosDesdeInicio,
-      puede_marcar_atendida: esAgendada && yaInicio,
-      puede_marcar_no_asiste: esAgendada && cumplioToleranciaNsp,
+      puede_marcar_atendida: esAgendada && (demoMode || yaInicio),
+      puede_marcar_no_asiste: esAgendada && (demoMode || cumplioToleranciaNsp),
       minutos_restantes_nsp:
-        esAgendada && !cumplioToleranciaNsp
+        esAgendada && !demoMode && !cumplioToleranciaNsp
           ? Math.max(1, MINUTOS_TOLERANCIA_NSP - minutosDesdeInicio)
           : 0,
       paciente: {
@@ -136,8 +140,10 @@ export async function obtenerCitasHoyBox(profesionalId: string) {
 export async function registrarAsistenciaBox(
   citaId: string,
   profesionalId: string,
-  estado: "ATENDIDA" | "NO_ASISTE"
+  estado: "ATENDIDA" | "NO_ASISTE",
+  options?: { demoMode?: boolean }
 ) {
+  const demoMode = options?.demoMode === true;
   if (!citaId || !profesionalId) {
     throw new BoxError("Identificador de cita o profesional inválido.", 400);
   }
@@ -169,14 +175,14 @@ export async function registrarAsistenciaBox(
   const hInicio = new Date(cita.bloque.hora_inicio);
   const diffMs = ahora.getTime() - hInicio.getTime();
 
-  if (diffMs < 0) {
+  if (!demoMode && diffMs < 0) {
     throw new BoxError(
       "No es posible registrar asistencia o inasistencia sobre citas futuras aún no iniciadas.",
       422
     );
   }
 
-  if (estado === "NO_ASISTE" && diffMs < MINUTOS_TOLERANCIA_NSP * 60 * 1000) {
+  if (!demoMode && estado === "NO_ASISTE" && diffMs < MINUTOS_TOLERANCIA_NSP * 60 * 1000) {
     const minTranscurridos = Math.max(0, Math.floor(diffMs / 60000));
     const minFaltantes = MINUTOS_TOLERANCIA_NSP - minTranscurridos;
     throw new BoxError(

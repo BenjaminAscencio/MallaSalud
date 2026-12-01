@@ -1,11 +1,11 @@
 @reference "../../app/globals.css";
 
 .intranet-header {
-  @apply print:hidden sticky top-0 z-50 w-full bg-white/95 dark:bg-[#0E1E1B]/95 backdrop-blur-md border-b border-border-subtle dark:border-border-dark shadow-xs font-sans transition-colors duration-200;
+  @apply print:hidden sticky top-0 z-50 w-full bg-white/95 dark:bg-[#0E1E1B]/95 backdrop-blur-md border-b border-border-subtle dark:border-border-dark font-sans transition-colors duration-200;
 }
 
 .intranet-header-container {
-  @apply w-full max-w-[1780px] mx-auto px-3 sm:px-6 lg:px-8;
+  @apply w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8;
 }
 
 .intranet-header-row {
@@ -25,11 +25,11 @@
 }
 
 .intranet-badge {
-  @apply text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-teal-primary/10 text-teal-primary dark:bg-teal-accent/15 dark:text-teal-accent border border-teal-primary/20 dark:border-teal-accent/30;
+  @apply text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-teal-primary/10 text-teal-primary dark:bg-teal-accent/15 dark:text-teal-accent;
 }
 
 .intranet-nav {
-  @apply flex items-center gap-1.5 flex-wrap;
+  @apply flex items-center gap-1 flex-wrap;
 }
 
 .intranet-nav-link {
@@ -56,10 +56,14 @@
   @apply inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 dark:bg-surface-dark-elevated border border-border-subtle/70 dark:border-border-dark-accent hover:bg-slate-200/70 dark:hover:bg-surface-dark-accent transition-colors cursor-pointer;
 }
 
+.intranet-demo-btn {
+  @apply inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-text-muted dark:text-text-dark-muted hover:text-teal-primary dark:hover:text-teal-accent border border-border-subtle/80 dark:border-border-dark hover:border-teal-primary/60 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50;
+}
+
 .intranet-portal-link {
-  @apply px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-text-subtle dark:text-text-dark-muted hover:text-teal-primary dark:hover:text-white border border-transparent hover:border-border-subtle transition-colors whitespace-nowrap;
+  @apply px-2.5 py-1.5 rounded-lg text-xs font-semibold text-teal-primary dark:text-teal-accent hover:bg-mint-pale/50 dark:hover:bg-surface-dark-accent border border-transparent hover:border-border-subtle transition-colors whitespace-nowrap;
 }
 
 .intranet-logout-btn {
-  @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors cursor-pointer;
+  @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors cursor-pointer whitespace-nowrap;
 }

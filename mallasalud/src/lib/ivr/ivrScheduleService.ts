@@ -146,8 +146,9 @@ export function normalizarRut(input: string): string {
 
   // 1. Descartar frases de horario explícitas para que números como "a las 10" no se mezclen con el RUT
   const textSinHoras = text
-    .replace(/(?:a\s+las?|para\s+las?|a\s+la|las)\s+\d{1,2}(?::\d{2})?(?:\s+(?:de\s+la\s+)?(?:mañana|tarde|noche|am|pm))?/gi, " ")
-    .replace(/\b(?:a\s+las?|para\s+las?)\s+(?:una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?:\s+(?:y\s+)?(?:media|cuarto|treinta))?/gi, " ");
+    .replace(/\b(?:de\s+)?(?:la\s+suna|las\s+una|lasuna|la\s+huna)\b/gi, " la una ")
+    .replace(/(?:a\s+las?|para\s+las?|a\s+la|las)\s+\d{1,2}(?::\d{2})?(?:\s+(?:de\s+la\s+)?(?:mañana|manana|tarde|noche|am|pm))?/gi, " ")
+    .replace(/\b(?:a\s+las?|para\s+las?|a\s+la)\s+(?:una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?:\s+(?:y\s+)?(?:media|cuarto|veinte|treinta|cuarenta))?(?:\s+(?:de\s+la\s+)?(?:mañana|manana|tarde|noche|am|pm))?/gi, " ");
 
   // 2. Coincidencia con formato de RUT estándar con puntos/guión (ej: 21.758.467-1)
   const regexNum = /\b(\d{1,2})[.\s]?(\d{3})[.\s]?(\d{3})[-‐‑–—\s]?([0-9kK])\b/i;
@@ -167,8 +168,8 @@ export function normalizarRut(input: string): string {
     return `${cuerpo}-${dv}`;
   }
 
-  // Búsqueda contextual: identificar mención de "rut", "router", "root", "lut", "cedula", "carnet"
-  const rutMatches = [...textSinHoras.matchAll(/(?:rut|router|r\.u\.t|root|ruth|lud|lut|cedula|cédula|carnet)\s*(?:es|de|:)?\s*([^\n;]+)/gi)];
+  // Búsqueda contextual: identificar mención de "rut", "router", "root", "rot", "lut", "cedula", "carnet"
+  const rutMatches = [...textSinHoras.matchAll(/(?:rut|router|r\.u\.t|root|ruth|rot|lud|lut|cedula|cédula|carnet)\s*(?:es|de|:)?\s*([^\n;]+)/gi)];
   let candidateSegment = "";
   for (const m of rutMatches) {
     if (/[0-9kK]/.test(m[1]) || /uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|cero|veinti|treinta|millon/i.test(m[1])) {
@@ -232,11 +233,12 @@ export function normalizarRut(input: string): string {
 export function extraerFragmentoNumericoRut(input: string, minDigits = 2): string {
   if (!input) return "";
   const sinHoras = input
-    .replace(/(?:a\s+las?|para\s+las?|a\s+la|las)\s+\d{1,2}(?::\d{2})?(?:\s+(?:de\s+la\s+)?(?:mañana|tarde|noche|am|pm))?/gi, " ")
+    .replace(/\b(?:de\s+)?(?:la\s+suna|las\s+una|lasuna|la\s+huna)\b/gi, " la una ")
+    .replace(/(?:a\s+las?|para\s+las?|a\s+la|las)\s+\d{1,2}(?::\d{2})?(?:\s+(?:de\s+la\s+)?(?:mañana|manana|tarde|noche|am|pm))?/gi, " ")
     .replace(/\b\d{1,2}:\d{2}\b/g, " ")
     .trim();
 
-  const rutMatch = sinHoras.match(/(?:rut|router|r\.u\.t|root|ruth|lud|lut|cedula|cédula|carnet)\s*(?:es|de|:)?\s*([^\n;]+)/i);
+  const rutMatch = sinHoras.match(/(?:rut|router|r\.u\.t|root|ruth|rot|lud|lut|cedula|cédula|carnet)\s*(?:es|de|:)?\s*([^\n;]+)/i);
   const segmento = rutMatch ? rutMatch[1] : sinHoras;
 
   const tokens = stripAccents(segmento)
@@ -284,9 +286,16 @@ const SPANISH_HOUR_WORDS: Record<string, number> = {
  * como "a las 10 de la mañana", "diez y media", "10:00", "a las 3 de la tarde".
  * Limpia automáticamente cualquier RUT o teléfono para evitar colisiones numéricas (ej: RUT 21... no debe confundirse con 21:00).
  */
-export function normalizarHora(input: string, rutOpcional?: string): string {
+export function normalizarHora(
+  input: string,
+  rutOpcional?: string,
+  opciones?: { excluirHora?: string }
+): string {
   if (!input) return "";
-  let text = input.toLowerCase().trim();
+  let text = input
+    .toLowerCase()
+    .replace(/\b(?:de\s+)?(?:la\s+suna|las\s+una|lasuna|la\s+huna)\b/g, "la una")
+    .trim();
 
   // 1. Limpiar RUT específico si se proveyó
   if (rutOpcional) {
@@ -297,84 +306,146 @@ export function normalizarHora(input: string, rutOpcional?: string): string {
     }
   }
 
-  // 2. Limpiar patrones genéricos o parciales de RUT (ej: 21.758.467-1, Mi router es 21.758, 4671)
-  text = text.replace(/\b(?:rut|router|r\.u\.t|root|ruth|lud|lut)\s*[:\s]*[\w\s.-]{2,20}\b/gi, " ");
+  // 2. Limpiar patrones genéricos o parciales de RUT y teléfonos para evitar colisiones numéricas
+  text = text.replace(/\b(?:rut|router|r\.u\.t|root|ruth|rot|lud|lut)\s*[:\s]*[\w\s.-]{2,20}\b/gi, " ");
   text = text.replace(/\b\d{1,2}\.\d{3}(?:\.\d{3})?(?:[-kK0-9])?\b/g, " ");
   text = text.replace(/\b\d{4,9}[-kK]?\b/g, " ");
-  text = text.replace(/(?:\+?56)?\s*9\s*\d{4}\s*\d{4}\b/g, " "); // Teléfonos móviles
+  text = text.replace(/(?:\+?56)?\s*9\s*\d{4}\s*\d{4}\b/g, " ");
 
-  // 3. Caso directo HH:mm (ej: 10:30, 09:00, 15:00)
-  const matchHhMm = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-  if (matchHhMm) {
-    let h = parseInt(matchHhMm[1], 10);
-    const m = matchHhMm[2];
-    if (h < 8 && (text.includes("tarde") || text.includes("pm") || text.includes("p.m."))) {
+  // 3. Limpiar "para mañana" (= día siguiente) y saludos antes de inferir AM/PM global
+  const cleanedForPeriod = text
+    .replace(/buenas?\s+tardes?/g, " ")
+    .replace(/buenas?\s+noches?/g, " ")
+    .replace(/\b(?:para\s+el\s+d[ií]a\s+de\s+mañana|para\s+el\s+dia\s+de\s+manana|el\s+d[ií]a\s+de\s+mañana|el\s+dia\s+de\s+manana|para\s+mañana|para\s+manana)\b/g, " ");
+
+  const hasTardeGlobal =
+    /\b(?:de\s+la\s+tarde|en\s+la\s+tarde|por\s+la\s+tarde|despu[eé]s\s+de\s+almuerzo|tarde|pm|p\.m\.)\b/.test(
+      cleanedForPeriod
+    );
+  const hasMananaGlobal =
+    !hasTardeGlobal &&
+    /\b(?:de\s+la\s+mañana|de\s+la\s+manana|en\s+la\s+mañana|en\s+la\s+manana|por\s+la\s+mañana|por\s+la\s+manana|mañana|manana|temprano|am|a\.m\.)\b/.test(
+      cleanedForPeriod
+    );
+  const explicitAmGlobal = /\b(?:am|a\.m\.|madrugada)\b/.test(cleanedForPeriod);
+
+  const parseHourToken = (tok: string): number | null => {
+    const clean = tok.trim();
+    if (/^\d{1,2}$/.test(clean)) return parseInt(clean, 10);
+    if (SPANISH_HOUR_WORDS[clean] !== undefined) return SPANISH_HOUR_WORDS[clean];
+    return null;
+  };
+
+  const parseMinToken = (rawMin?: string): string => {
+    if (!rawMin) return "00";
+    const m = rawMin.trim();
+    if (m.includes("cuarenta y cinco") || m === "45") return "45";
+    if (m.includes("cuarenta") || m === "40") return "40";
+    if (m.includes("media") || m.includes("treinta") || m === "30") return "30";
+    if (m.includes("veinte") || m === "20") return "20";
+    if (m.includes("cuarto") || m.includes("quince") || m === "15") return "15";
+    return "00";
+  };
+
+  const formatCandidate = (hRaw: number, mins: string, localPeriod?: string): string => {
+    let h = hRaw;
+    if (h < 0 || h > 23) return "";
+    const lp = (localPeriod || "").trim();
+    const localTarde = /\b(?:tarde|noche|pm|p\.m\.)\b/.test(lp);
+    const localAm = /\b(?:am|a\.m\.)\b/.test(lp);
+    const localManana = /\b(?:mañana|manana)\b/.test(lp);
+
+    if (localTarde && h < 12) {
+      h += 12;
+    } else if (!localAm && !explicitAmGlobal && h >= 1 && h <= 6) {
+      // En CESFAM (08:00–20:00), horas 1 a 6 corresponden a 13:00–18:00
+      h += 12;
+    } else if (!localManana && !localAm && !hasMananaGlobal && hasTardeGlobal && h < 12) {
       h += 12;
     }
-    return `${String(h).padStart(2, "0")}:${m}`;
-  }
+    return `${String(h).padStart(2, "0")}:${mins}`;
+  };
 
-  // 4. Caso contextual: "a las X / para las X / a la una"
-  const isMedia = text.includes("media") || text.includes("treinta") || text.includes(":30");
-  const isCuarto = text.includes("cuarto") || text.includes("quince") || text.includes(":15");
-  let mins = "00";
-  if (isMedia) mins = "30";
-  else if (isCuarto) mins = "15";
+  const candidates: Array<{ index: number; hora: string }> = [];
 
-  // Buscar frases como "a las 10", "para las 11", "a las diez", "a la una"
-  const phraseMatch = text.match(/(?:a\s+las?|para\s+las?|a\s+la|las)\s+([a-záéíóú0-9]+)/i);
-  let candidateHour: number | null = null;
-
-  if (phraseMatch) {
-    const rawWord = phraseMatch[1].trim();
-    if (/^\d{1,2}$/.test(rawWord)) {
-      candidateHour = parseInt(rawWord, 10);
-    } else if (SPANISH_HOUR_WORDS[rawWord] !== undefined) {
-      candidateHour = SPANISH_HOUR_WORDS[rawWord];
+  // 4A. Expresiones "veinte para las X" / "cuarto para las X"
+  const regexParaLas =
+    /\b(veinte|20|cuarto|15)\s+para\s+(?:las?|la)\s+(una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|\d{1,2})(?:\s+(?:de\s+la\s+)?(mañana|manana|tarde|noche|am|pm|a\.m\.|p\.m\.))?\b/gi;
+  for (const m of text.matchAll(regexParaLas)) {
+    const base = parseHourToken(m[2]);
+    if (base !== null && base >= 1 && base <= 23) {
+      const hPrev = base === 1 ? 12 : base - 1;
+      const mins = m[1].startsWith("v") || m[1] === "20" ? "40" : "45";
+      const hhmm = formatCandidate(hPrev, mins, m[3]);
+      if (hhmm) candidates.push({ index: m.index ?? 0, hora: hhmm });
     }
   }
 
-  // 5. Si no hubo frase con "a las", buscar palabras numéricas de hora ("diez", "once", etc.)
-  if (candidateHour === null) {
+  // 4B. Formato explícito HH:mm (ej: 10:30, 14:20, 1:00 pm)
+  const regexHhMm =
+    /\b([01]?\d|2[0-3]):([0-5]\d)(?:\s*(?:de\s+la\s+)?(mañana|manana|tarde|noche|am|pm|a\.m\.|p\.m\.))?\b/gi;
+  for (const m of text.matchAll(regexHhMm)) {
+    const hhmm = formatCandidate(parseInt(m[1], 10), m[2], m[3]);
+    if (hhmm) candidates.push({ index: m.index ?? 0, hora: hhmm });
+  }
+
+  // 4C. Frases con preposición o artículo horario ("a las 11", "a la una", "la de la una", "a las diez veinte")
+  const regexFraseHora =
+    /\b(?:(?:a|para|hacia|desde|sobre)\s+(?:las?|la)\s+|(?:de\s+las?|de\s+la|las?|la)\s+)(\d{1,2}|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|dieciséis|diecisiete|dieciocho|diecinueve|veinte)(?:\s+(?:y\s+)?(cuarenta\s+y\s+cinco|media|cuarto|quince|treinta|veinte|cuarenta|20|30|40|15|45))?(?:\s+(?:de\s+la\s+)?(mañana|manana|tarde|noche|am|pm|a\.m\.|p\.m\.))?\b/gi;
+  for (const m of text.matchAll(regexFraseHora)) {
+    const hNum = parseHourToken(m[1]);
+    if (hNum !== null) {
+      const mins = parseMinToken(m[2]);
+      const hhmm = formatCandidate(hNum, mins, m[3]);
+      if (hhmm) candidates.push({ index: m.index ?? 0, hora: hhmm });
+    }
+  }
+
+  // 5. Fallback si no hubo frase explícita ("diez y media", o dígito suelto 1-18)
+  if (candidates.length === 0) {
+    let candidateHour: number | null = null;
     for (const [w, val] of Object.entries(SPANISH_HOUR_WORDS)) {
       if (new RegExp(`\\b${w}\\b`).test(text)) {
         candidateHour = val;
         break;
       }
     }
-  }
-
-  // 6. Si aún no hay hora, buscar dígitos 1-18 con límites de palabra
-  if (candidateHour === null) {
-    const numMatch = text.match(/\b([1-9]|1[0-8])\b/);
-    if (numMatch) {
-      candidateHour = parseInt(numMatch[1], 10);
+    if (candidateHour === null) {
+      const numMatch = text.match(/\b([1-9]|1[0-8])\b/);
+      if (numMatch) candidateHour = parseInt(numMatch[1], 10);
+    }
+    if (candidateHour !== null) {
+      const minsFallback =
+        text.includes("cuarenta y cinco") || text.includes(":45")
+          ? "45"
+          : text.includes("cuarenta") || text.includes(":40")
+          ? "40"
+          : text.includes("media") || text.includes("treinta") || text.includes(":30")
+          ? "30"
+          : text.includes("veinte") || text.includes(":20")
+          ? "20"
+          : text.includes("cuarto") || text.includes("quince") || text.includes(":15")
+          ? "15"
+          : "00";
+      const hhmm = formatCandidate(candidateHour, minsFallback);
+      if (hhmm) candidates.push({ index: 0, hora: hhmm });
     }
   }
 
-  if (candidateHour !== null && candidateHour >= 1 && candidateHour <= 23) {
-    // Descartar saludos como "buenas tardes" para no falsear el horario
-    const cleanedForPeriod = text.replace(/buenas?\s+tardes?/g, " ").replace(/buenas?\s+noches?/g, " ");
+  if (candidates.length === 0) return "";
 
-    const hasManana = cleanedForPeriod.includes("mañana") || cleanedForPeriod.includes("am") || cleanedForPeriod.includes("a.m.");
-    const hasTarde =
-      !hasManana &&
-      (cleanedForPeriod.includes("de la tarde") ||
-        cleanedForPeriod.includes("en la tarde") ||
-        cleanedForPeriod.includes("tarde") ||
-        cleanedForPeriod.includes("pm") ||
-        cleanedForPeriod.includes("p.m."));
+  candidates.sort((a, b) => a.index - b.index);
+  let ordered = candidates.map((c) => c.hora);
 
-    // En el contexto de CESFAM (8:00 a 18:00):
-    // Las horas 1 a 6 representan la tarde (13:00 a 18:00).
-    // Las horas 7 a 12 son diurnas (07:00 a 12:00) a menos que explícitamente se pida la noche.
-    if (!hasManana && (hasTarde || (candidateHour >= 1 && candidateHour <= 6))) {
-      if (candidateHour < 12) candidateHour += 12;
+  if (opciones?.excluirHora) {
+    const sinExcluida = ordered.filter((h) => h !== opciones.excluirHora);
+    if (sinExcluida.length > 0) {
+      ordered = sinExcluida;
     }
-    return `${String(candidateHour).padStart(2, "0")}:${mins}`;
   }
 
-  return "";
+  // Si el hablante mencionó varias horas (p. ej. "antes a las 11 y agendar la de la una"), tomar la última
+  return ordered[ordered.length - 1] || "";
 }
 
 /**
@@ -433,6 +504,7 @@ export function detectarFranja(raw: string): IvrFranja | null {
     .replace(/buenos?\s+dias?/g, " ")
     .replace(/buenas?\s+tardes?/g, " ")
     .replace(/buenas?\s+noches?/g, " ")
+    .replace(/\b(?:para\s+el\s+dia\s+de\s+manana|el\s+dia\s+de\s+manana|para\s+manana)\b/g, " ")
     .trim();
 
   if (/\b(?:media\s+manana|mediodia|medio\s+dia|mitad\s+de\s+manana)\b/.test(text)) {
@@ -441,11 +513,11 @@ export function detectarFranja(raw: string): IvrFranja | null {
   if (/\b(?:primera\s+disponible|plimera|lo\s+antes\s+posible|cualquier\s+hora|cualquiera|la\s+que\s+haya|mas\s+temprano|proxima)\b/.test(text)) {
     return "PRIMERA_DISPONIBLE";
   }
+  if (/\b(?:en\s+la\s+tarde|de\s+la\s+tarde|por\s+la\s+tarde|para\s+la\s+tarde|tarde|taide|talde|despues\s+de\s+almuerzo)\b/.test(text)) {
+    return "TARDE";
+  }
   if (/\b(?:manana|temprano|templano|primera\s+hora)\b/.test(text)) {
     return "MANANA";
-  }
-  if (/\b(?:tarde|taide|talde|despues\s+de\s+almuerzo)\b/.test(text)) {
-    return "TARDE";
   }
   return null;
 }
@@ -700,7 +772,7 @@ export function perteneceAFranja(horaMin: number, franja: IvrFranja): boolean {
     case "MEDIA_MANANA":
       return horaMin >= 640 && horaMin <= 760; // 10:40 - 12:40
     case "TARDE":
-      return horaMin >= 840 && horaMin <= 1020; // 14:00 - 17:00
+      return horaMin >= 780 && horaMin <= 1200; // 13:00 - 20:00
     case "PRIMERA_DISPONIBLE":
     default:
       return true;
@@ -765,6 +837,79 @@ function esBloqueElegiblePaciente(
   return true;
 }
 
+function toFranjaOption(
+  b: Awaited<ReturnType<typeof cargarBloquesHoyEspecialidad>>[0]
+): IvrFranjaOption {
+  return {
+    bloqueId: b.id,
+    hora: formatHora(b.hora_inicio),
+    profesionalNombre: `Dr(a). ${b.agenda.profesional.nombres} ${b.agenda.profesional.apellidos}`,
+    boxNumero: b.agenda.box?.numero || "Box 101",
+  };
+}
+
+/**
+ * Selecciona hasta 4 horarios libres (2 antes y 2 después de la cita actual)
+ * dejando un intervalo mínimo de 1 cita entre opciones (2 * duración del bloque)
+ * y omitiendo cualquier bloque ocupado.
+ */
+function seleccionarOpcionesReagendamiento(params: {
+  citaExistente: NonNullable<Awaited<ReturnType<typeof buscarCitaActivaHoy>>>;
+  elegibles: Awaited<ReturnType<typeof cargarBloquesHoyEspecialidad>>;
+}): IvrFranjaOption[] {
+  const { citaExistente, elegibles } = params;
+  const tBase = new Date(citaExistente.bloque.hora_inicio).getTime();
+  const durRaw =
+    new Date(citaExistente.bloque.hora_fin).getTime() - tBase;
+  const duracionMs = durRaw > 0 ? durRaw : 20 * 60 * 1000;
+  const minSaltoMs = 2 * duracionMs; // Salta 1 cita (ej. 40 min para bloques de 20 min)
+
+  // Deduplicar por HH:mm solo entre bloques elegibles/disponibles
+  const vistos = new Set<string>();
+  const unicos = elegibles.filter((b) => {
+    const h = formatHora(b.hora_inicio);
+    if (vistos.has(h)) return false;
+    vistos.add(h);
+    return true;
+  });
+
+  // 2 opciones ANTES con intervalo de al menos 1 cita
+  const antesDesc = unicos
+    .filter((b) => new Date(b.hora_inicio).getTime() < tBase)
+    .reverse();
+  const elegidosAntes: typeof unicos = [];
+  let refAntes = tBase;
+  for (const b of antesDesc) {
+    const t = new Date(b.hora_inicio).getTime();
+    if (refAntes - t >= minSaltoMs) {
+      elegidosAntes.push(b);
+      refAntes = t;
+      if (elegidosAntes.length >= 2) break;
+    }
+  }
+  elegidosAntes.reverse();
+
+  // 2 opciones DESPUÉS con intervalo de al menos 1 cita
+  const despuesAsc = unicos.filter((b) => new Date(b.hora_inicio).getTime() > tBase);
+  const elegidosDespues: typeof unicos = [];
+  let refDespues = tBase;
+  for (const b of despuesAsc) {
+    const t = new Date(b.hora_inicio).getTime();
+    if (t - refDespues >= minSaltoMs) {
+      elegidosDespues.push(b);
+      refDespues = t;
+      if (elegidosDespues.length >= 2) break;
+    }
+  }
+
+  let combinados = [...elegidosAntes, ...elegidosDespues];
+  if (combinados.length === 0 && unicos.length > 0) {
+    combinados = unicos.slice(0, 4);
+  }
+
+  return combinados.map(toFranjaOption);
+}
+
 function construirResultadoCitaDuplicada(params: {
   citaExistente: NonNullable<Awaited<ReturnType<typeof buscarCitaActivaHoy>>>;
   paciente: NonNullable<Awaited<ReturnType<typeof buscarPacienteEnPadron>>>;
@@ -776,8 +921,27 @@ function construirResultadoCitaDuplicada(params: {
   const nombreEsp = nombreEspecialidadLegible(especialidad);
   const horaExistente = formatHora(citaExistente.bloque.hora_inicio);
   const profNombre = `Dr(a). ${citaExistente.profesional.nombres} ${citaExistente.profesional.apellidos}`;
+  const opcionesReagendar = seleccionarOpcionesReagendamiento({
+    citaExistente,
+    elegibles,
+  });
+  const elegirMasCercano = (horaObjetivo: string) => {
+    if (elegibles.length === 0) return undefined;
+    const objMin = timeToMinutes(horaObjetivo);
+    return [...elegibles].sort(
+      (a, b) =>
+        Math.abs(timeToMinutes(formatHora(a.hora_inicio)) - objMin) -
+        Math.abs(timeToMinutes(formatHora(b.hora_inicio)) - objMin)
+    )[0];
+  };
+
   const bloqueReagendar =
-    (horaSolicitadaNorm && elegibles.find((b) => formatHora(b.hora_inicio) === horaSolicitadaNorm)) ||
+    (horaSolicitadaNorm &&
+      (elegibles.find((b) => formatHora(b.hora_inicio) === horaSolicitadaNorm) ||
+        elegirMasCercano(horaSolicitadaNorm))) ||
+    (opcionesReagendar[0]
+      ? elegibles.find((b) => b.id === opcionesReagendar[0].bloqueId)
+      : undefined) ||
     elegibles[0];
 
   return {
@@ -785,15 +949,77 @@ function construirResultadoCitaDuplicada(params: {
     pacienteNombre: paciente.nombres,
     rut: paciente.rut,
     esAdultoMayor: paciente.es_adulto_mayor,
+    horaSolicitada: horaSolicitadaNorm,
     horaExistente,
     citaExistenteId: citaExistente.id,
     bloqueReagendarId: bloqueReagendar?.id,
     horaReagendar: bloqueReagendar ? formatHora(bloqueReagendar.hora_inicio) : undefined,
+    opcionesReagendar,
     profesionalNombre: profNombre,
     especialidad,
     especialidadNombre: nombreEsp,
     codigoReserva: citaExistente.codigo_reserva,
     message: `Ya cuentas con una cita agendada para hoy a las ${horaExistente} en ${nombreEsp} con ${profNombre}.`,
+  };
+}
+
+export interface DisponibilidadFranjaResult {
+  especialidad: Especialidad;
+  especialidadNombre: string;
+  franja: IvrFranja;
+  franjaNombre: string;
+  opciones: IvrFranjaOption[];
+  otrasFranjasDisponibles: IvrFranja[];
+}
+
+/**
+ * Consulta disponibilidad real de hoy por especialidad y franja horaria
+ * incluso antes de conocer el RUT del paciente ("¿Qué horas tiene disponible?").
+ */
+export async function consultarDisponibilidadPorFranja(
+  especialidadInput: Especialidad | null | undefined,
+  franja: IvrFranja,
+  esMayor = true
+): Promise<DisponibilidadFranjaResult> {
+  const especialidad = especialidadInput || Especialidad.MEDICINA_GENERAL;
+  const nombreEsp = nombreEspecialidadLegible(especialidad);
+  const franjaNombre = nombreFranjaLegible(franja);
+
+  const bloques = await cargarBloquesHoyEspecialidad(especialidad);
+  const elegibles = bloques.filter((b) => esBloqueElegiblePaciente(b, esMayor));
+  const enFranja = elegibles.filter((b) =>
+    perteneceAFranja(timeToMinutes(formatHora(b.hora_inicio)), franja)
+  );
+
+  const vistos = new Set<string>();
+  const opciones: IvrFranjaOption[] = [];
+  for (const b of enFranja) {
+    const hora = formatHora(b.hora_inicio);
+    if (vistos.has(hora)) continue;
+    vistos.add(hora);
+    opciones.push(toFranjaOption(b));
+    if (opciones.length >= 4) break;
+  }
+
+  const otrasFranjasDisponibles: IvrFranja[] = [];
+  if (opciones.length === 0 && elegibles.length > 0) {
+    for (const f of ["MANANA", "MEDIA_MANANA", "TARDE"] as IvrFranja[]) {
+      if (
+        f !== franja &&
+        elegibles.some((b) => perteneceAFranja(timeToMinutes(formatHora(b.hora_inicio)), f))
+      ) {
+        otrasFranjasDisponibles.push(f);
+      }
+    }
+  }
+
+  return {
+    especialidad,
+    especialidadNombre: nombreEsp,
+    franja,
+    franjaNombre,
+    opciones,
+    otrasFranjasDisponibles,
   };
 }
 

@@ -45,15 +45,59 @@
 
 @layer base {
   html {
-    @apply text-[112%] scroll-smooth scroll-pt-24 overflow-x-hidden;
+    color-scheme: light;
+    font-size: 100%;
+    scrollbar-color: #9bb8b2 transparent;
+    @apply scroll-smooth scroll-pt-24 overflow-x-hidden;
   }
 
+  html.dark {
+    color-scheme: dark;
+    scrollbar-color: #2a534b #0b1715;
+  }
+
+  html[data-font-scale="md"] {
+    font-size: 100%;
+  }
+
+  html[data-font-scale="lg"],
   html.font-accessible-lg {
-    @apply text-[125%];
+    font-size: 112.5%;
+  }
+
+  html[data-font-scale="xl"] {
+    font-size: 125%;
   }
 
   body {
+    line-height: 1.5;
     @apply min-h-screen flex flex-col bg-surface-bg dark:bg-surface-dark-bg text-text-main dark:text-text-dark-main font-sans antialiased overflow-x-hidden transition-colors duration-200;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  p, li {
+    text-wrap: pretty;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-teal-primary);
+    outline-offset: 2px;
+  }
+
+  html.dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: var(--color-teal-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

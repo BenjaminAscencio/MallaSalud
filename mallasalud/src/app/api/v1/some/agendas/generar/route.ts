@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
       hora_fin,
       duracion_bloque_min,
       porcentaje_cuota_mayor,
+      bloques_seleccionados,
     } = body;
 
     // Validar parámetros obligatorios
@@ -77,6 +78,9 @@ export async function POST(req: NextRequest) {
         porcentaje_cuota_mayor !== undefined && porcentaje_cuota_mayor !== null
           ? Number(porcentaje_cuota_mayor)
           : undefined,
+      bloques_seleccionados: Array.isArray(bloques_seleccionados)
+        ? bloques_seleccionados.map((item: unknown) => String(item))
+        : undefined,
     });
 
     return NextResponse.json(

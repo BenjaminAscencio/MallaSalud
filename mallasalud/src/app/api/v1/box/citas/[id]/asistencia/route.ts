@@ -32,10 +32,15 @@ export async function PATCH(
       );
     }
 
+    const demoMode =
+      body.modo_demo === true ||
+      req.headers.get("x-demo-mode") === "1";
+
     const resultado = await registrarAsistenciaBox(
       id,
       auth.session.profesionalId,
-      estado
+      estado,
+      { demoMode }
     );
     return NextResponse.json(resultado, { status: 200 });
   } catch (error: unknown) {

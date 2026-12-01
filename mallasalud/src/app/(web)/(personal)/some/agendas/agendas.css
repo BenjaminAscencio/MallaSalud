@@ -587,7 +587,7 @@
 }
 
 .agendas-modal-box-lg {
-  @apply bg-white dark:bg-surface-dark border border-border-subtle dark:border-border-dark-accent max-w-lg w-full p-5 sm:p-6 rounded-xl shadow-xl text-xs sm:text-sm space-y-4 max-h-[92vh] overflow-y-auto;
+  @apply bg-white dark:bg-surface-dark border border-border-subtle dark:border-border-dark-accent max-w-2xl w-full p-5 sm:p-6 rounded-2xl shadow-xl text-xs sm:text-sm space-y-4 max-h-[92vh] overflow-y-auto;
 }
 
 .agendas-modal-header {
@@ -748,4 +748,44 @@
 
 .agendas-modal-submit-btn {
   @apply flex-1 bg-teal-primary hover:bg-teal-hover text-white py-2.5 rounded-lg font-semibold transition-colors disabled:opacity-50 cursor-pointer text-center;
+}
+
+.agendas-profile-pills {
+  @apply grid grid-cols-2 sm:grid-cols-4 gap-2;
+}
+
+.agendas-profile-pill {
+  @apply px-2.5 py-2 rounded-xl border border-border-subtle dark:border-border-dark-subtle bg-slate-50 dark:bg-surface-dark-bg hover:border-teal-primary text-text-main dark:text-text-dark-main text-left flex flex-col gap-0.5 transition-colors cursor-pointer text-xs;
+}
+
+.agendas-profile-pill-active {
+  @apply px-2.5 py-2 rounded-xl border border-teal-primary bg-teal-primary text-white text-left flex flex-col gap-0.5 transition-colors cursor-pointer text-xs shadow-2xs;
+}
+
+.agendas-blocks-picker-wrap {
+  @apply rounded-xl border border-border-subtle dark:border-border-dark-subtle bg-slate-50/70 dark:bg-surface-dark-bg p-3.5 space-y-2.5;
+}
+
+.agendas-blocks-picker-header {
+  @apply flex flex-col sm:flex-row sm:items-center justify-between gap-2;
+}
+
+.agendas-picker-mini-btn {
+  @apply px-2 py-1 rounded-md border border-border-subtle dark:border-border-dark bg-white dark:bg-surface-dark text-[11px] font-semibold text-text-muted dark:text-text-dark-muted hover:border-teal-primary hover:text-teal-primary transition-colors cursor-pointer;
+}
+
+.agendas-blocks-picker-grid {
+  @apply grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-44 overflow-y-auto pr-0.5;
+}
+
+.agendas-block-toggle-on {
+  @apply min-h-[38px] px-2 py-1 rounded-lg border border-border-subtle dark:border-border-dark-accent bg-white dark:bg-surface-dark text-text-main dark:text-white text-[11px] font-semibold hover:border-teal-primary flex flex-col items-center justify-center transition-colors cursor-pointer;
+}
+
+.agendas-block-toggle-senior {
+  @apply min-h-[38px] px-2 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 text-[11px] font-bold hover:border-amber-500 flex flex-col items-center justify-center transition-colors cursor-pointer;
+}
+
+.agendas-block-toggle-off {
+  @apply min-h-[38px] px-2 py-1 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-900/40 text-slate-400 dark:text-slate-500 text-[11px] line-through flex flex-col items-center justify-center transition-colors cursor-pointer;
 }

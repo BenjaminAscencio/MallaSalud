@@ -25,3 +25,10 @@ desktop.ini
 **/build/
 **/coverage/
 **/*.tsbuildinfo
+
+# Artefactos locales de agentes IA y material de referencia del curso
+mallasalud/.agents/
+mallasalud/.claude/
+mallasalud/.devin/
+mallasalud/agent/
+mallasalud/skills-lock.json

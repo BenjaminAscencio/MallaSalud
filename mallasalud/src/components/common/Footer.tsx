@@ -10,15 +10,17 @@ import {
   BuildingOffice2Icon,
   InformationCircleIcon,
 } from "@heroicons/react/24/outline";
+import { useDemoMode } from "@/components/demo/DemoModeProvider";
 import "./Footer.css";
 
 export default function Footer() {
+  const { status, isPreparingDb, startDemo, resumeDemo } = useDemoMode();
+
   return (
     <footer className="site-footer">
       {/* 1. Cuerpo Principal del Footer (4 Columnas) */}
       <div className="site-footer-container">
         <div className="site-footer-grid">
-
           {/* Columna 1: Identidad y Misión */}
           <div className="site-footer-brand-col">
             <div className="site-footer-brand-header">
@@ -36,9 +38,7 @@ export default function Footer() {
                 <span className="site-footer-brand-title">
                   MALLA<span className="site-footer-brand-accent">SALUD</span>
                 </span>
-                <p className="site-footer-brand-subtitle">
-                  Red CESFAM Pública
-                </p>
+                <p className="site-footer-brand-subtitle">Red CESFAM Pública</p>
               </div>
             </div>
 
@@ -55,26 +55,17 @@ export default function Footer() {
             </h5>
             <ul className="site-footer-list">
               <li>
-                <Link
-                  href="/#especialidades"
-                  className="site-footer-link-bullet"
-                >
+                <Link href="/#especialidades" className="site-footer-link-bullet">
                   <span className="site-footer-bullet">•</span> Medicina General
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/#especialidades"
-                  className="site-footer-link-bullet"
-                >
+                <Link href="/#especialidades" className="site-footer-link-bullet">
                   <span className="site-footer-bullet">•</span> Odontología
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/#especialidades"
-                  className="site-footer-link-bullet"
-                >
+                <Link href="/#especialidades" className="site-footer-link-bullet">
                   <span className="site-footer-bullet">•</span> Matronería
                 </Link>
               </li>
@@ -89,10 +80,7 @@ export default function Footer() {
             </h5>
             <ul className="site-footer-list">
               <li>
-                <Link
-                  href="/"
-                  className="site-footer-link-icon"
-                >
+                <Link href="/" className="site-footer-link-icon">
                   <CalendarDaysIcon className="site-footer-icon" />
                   <span>Portal Paciente: Reservar Cita Web</span>
                 </Link>
@@ -114,19 +102,13 @@ export default function Footer() {
                 )}
               </li>
               <li>
-                <Link
-                  href="/#faq"
-                  className="site-footer-link-icon"
-                >
+                <Link href="/#faq" className="site-footer-link-icon">
                   <InformationCircleIcon className="site-footer-icon" />
                   <span>Preguntas Frecuentes y Anulación</span>
                 </Link>
               </li>
               <li className="pt-2 border-t border-white/10">
-                <Link
-                  href="/login"
-                  className="site-footer-link-icon opacity-85 hover:opacity-100"
-                >
+                <Link href="/login" className="site-footer-link-icon opacity-85 hover:opacity-100">
                   <BuildingOffice2Icon className="site-footer-icon" />
                   <span>Acceso Funcionarios (SOME / Box)</span>
                 </Link>
@@ -167,11 +149,10 @@ export default function Footer() {
               </div>
             </div>
           </div>
-
         </div>
       </div>
 
-      {/* 2. Subfooter Limpio */}
+      {/* 2. Subfooter Limpio con Acceso Discreto a Modo Demo */}
       <div className="site-footer-subfooter">
         <div className="site-footer-subfooter-inner">
           <span className="site-footer-subfooter-brand">MALLASALUD</span>
@@ -181,6 +162,22 @@ export default function Footer() {
           <span className="site-footer-subfooter-authors">
             Pablo Carrasco &amp; Benjamín Ascencio
           </span>
+          <span className="site-footer-subfooter-dot">•</span>
+          <button
+            type="button"
+            id="btn-footer-modo-demo"
+            disabled={isPreparingDb}
+            onClick={() => (status === "paused" ? resumeDemo() : startDemo())}
+            className="site-footer-demo-trigger"
+          >
+            {isPreparingDb
+              ? "Preparando demo..."
+              : status === "paused"
+              ? "Reanudar Demo Guiada"
+              : status === "active"
+              ? "Demo Guiada Activa"
+              : "Modo Demo"}
+          </button>
         </div>
       </div>
     </footer>

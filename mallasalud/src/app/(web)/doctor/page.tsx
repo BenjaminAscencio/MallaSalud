@@ -10,6 +10,7 @@ import {
   BuildingOfficeIcon,
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
+import { emitDemoEvent, useDemoMode } from "@/components/demo/DemoModeProvider";
 import "./doctor.css";
 
 interface CitaBoxItem {
@@ -57,6 +58,7 @@ interface BoxResponse {
 }
 
 export default function DoctorBoxPage() {
+  const { isDemoActive } = useDemoMode();
   const [data, setData] = useState<BoxResponse | null>(null);
   const [cargando, setCargando] = useState(true);
   const [procesandoId, setProcesandoId] = useState<string | null>(null);
@@ -65,7 +67,8 @@ export default function DoctorBoxPage() {
   const cargarNomina = useCallback(async () => {
     setCargando(true);
     try {
-      const res = await fetch("/api/v1/box/citas-hoy", { cache: "no-store" });
+      const url = isDemoActive ? "/api/v1/box/citas-hoy?demo=1" : "/api/v1/box/citas-hoy";
+      const res = await fetch(url, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) {
         throw new Error(json.error || "No se pudo cargar la nómina del box clínico.");
@@ -79,7 +82,7 @@ export default function DoctorBoxPage() {
     } finally {
       setCargando(false);
     }
-  }, []);
+  }, [isDemoActive]);
 
   useEffect(() => {
     cargarNomina();
@@ -94,7 +97,7 @@ export default function DoctorBoxPage() {
       const res = await fetch(`/api/v1/box/citas/${citaId}/asistencia`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ estado_cita: estado }),
+        body: JSON.stringify({ estado_cita: estado, modo_demo: isDemoActive }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -105,6 +108,11 @@ export default function DoctorBoxPage() {
         texto: json.mensaje,
       });
       await cargarNomina();
+      if (estado === "NO_ASISTE") {
+        emitDemoEvent("box-nsp-marked");
+      } else if (estado === "ATENDIDA") {
+        emitDemoEvent("box-atendida-marked");
+      }
     } catch (err: unknown) {
       setFeedback({
         tipo: "error",
@@ -150,6 +158,11 @@ export default function DoctorBoxPage() {
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-mint-pale dark:bg-teal-primary/25 text-teal-primary dark:text-teal-accent border border-border-subtle dark:border-border-dark-accent">
                 Control de Asistencia en Box (HU-007)
               </span>
+              {isDemoActive && (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                  Modo Demo: marcado inmediato habilitado
+                </span>
+              )}
               {data?.box_principal && (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted dark:text-text-dark-muted">
                   <BuildingOfficeIcon className="w-4 h-4 text-teal-primary dark:text-teal-accent" />
@@ -315,10 +328,15 @@ export default function DoctorBoxPage() {
                         <>
                           <button
                             type="button"
+                            data-demo-target={
+                              cita.paciente.rut === "5842319-K"
+                                ? "box-btn-atendida-elena"
+                                : undefined
+                            }
                             disabled={!cita.puede_marcar_atendida || enProcesamiento}
                             onClick={() => marcarAsistencia(cita.id, "ATENDIDA")}
                             title={
-                              esFutura
+                              esFutura && !isDemoActive
                                 ? "No disponible antes de la hora de inicio de la cita"
                                 : "Registrar paciente como Atendido"
                             }
@@ -330,12 +348,18 @@ export default function DoctorBoxPage() {
 
                           <button
                             type="button"
+                            data-demo-target={
+                              cita.codigo_reserva === "MS-NSP001" ||
+                              cita.paciente.rut === "16842915-0"
+                                ? "box-btn-nsp-preloaded"
+                                : undefined
+                            }
                             disabled={!cita.puede_marcar_no_asiste || enProcesamiento}
                             onClick={() => marcarAsistencia(cita.id, "NO_ASISTE")}
                             title={
-                              esFutura
+                              esFutura && !isDemoActive
                                 ? "No disponible en citas futuras"
-                                : !cita.puede_marcar_no_asiste
+                                : !cita.puede_marcar_no_asiste && !isDemoActive
                                 ? `Debe esperar 15 min de tolerancia (faltan ${cita.minutos_restantes_nsp} min)`
                                 : "Marcar Inasistencia (NO_ASISTE) y sumar +1 NSP"
                             }

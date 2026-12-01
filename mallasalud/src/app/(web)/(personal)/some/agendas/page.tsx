@@ -15,7 +15,23 @@ import {
   TableCellsIcon,
   ClockIcon,
 } from "@heroicons/react/24/outline";
+import { emitDemoEvent } from "@/components/demo/DemoModeProvider";
 import "./agendas.css";
+
+type PerfilJornada = "MANANA" | "TARDE" | "COMPLETA" | "PERSONALIZADO";
+
+const PERFILES_JORNADA: Array<{
+  id: PerfilJornada;
+  label: string;
+  rango: string;
+  inicio?: string;
+  fin?: string;
+}> = [
+  { id: "COMPLETA", label: "Jornada Completa", rango: "08:00–17:00", inicio: "08:00", fin: "17:00" },
+  { id: "MANANA", label: "Mañana", rango: "08:00–13:00", inicio: "08:00", fin: "13:00" },
+  { id: "TARDE", label: "Tarde", rango: "14:00–17:00", inicio: "14:00", fin: "17:00" },
+  { id: "PERSONALIZADO", label: "Personalizado", rango: "Libre" },
+];
 
 // Tipos de Dominio
 type EspecialidadEnum = "MEDICINA_GENERAL" | "DENTAL" | "MATRONERIA";
@@ -122,10 +138,12 @@ export default function AgendasPage() {
   const [nuevaEsp, setNuevaEsp] = useState<EspecialidadEnum>("MEDICINA_GENERAL");
   const [nuevoBoxId, setNuevoBoxId] = useState("");
   const [nuevaFecha, setNuevaFecha] = useState("");
+  const [perfilJornada, setPerfilJornada] = useState<PerfilJornada>("COMPLETA");
   const [nuevaHoraInicio, setNuevaHoraInicio] = useState("08:00");
   const [nuevaHoraFin, setNuevaHoraFin] = useState("17:00");
   const [nuevaDuracionMin, setNuevaDuracionMin] = useState(20);
   const [nuevoPorcentajeCuota, setNuevoPorcentajeCuota] = useState(30);
+  const [bloquesApagados, setBloquesApagados] = useState<Record<string, boolean>>({});
 
   // Estados de envío y alertas
   const [guardandoAgenda, setGuardandoAgenda] = useState(false);
@@ -212,10 +230,16 @@ export default function AgendasPage() {
       }
     } else {
       if (profesionales.length > 0) {
-        const primerProf = profesionales[0];
+        const primerProf =
+          profesionales.find((p) => p.rut === "14258369-0") ||
+          profesionales.find((p) => p.especialidad === "MEDICINA_GENERAL") ||
+          profesionales[0];
         setNuevoProfId(primerProf.id);
         setNuevaEsp(primerProf.especialidad);
-        const boxCompatible = boxes.find((b) => b.especialidad === primerProf.especialidad);
+        const boxCompatible =
+          (primerProf.rut === "14258369-0" &&
+            boxes.find((b) => b.numero.includes("101") && b.especialidad === primerProf.especialidad)) ||
+          boxes.find((b) => b.especialidad === primerProf.especialidad);
         if (boxCompatible) {
           setNuevoBoxId(boxCompatible.id);
         } else if (boxes.length > 0) {
@@ -226,11 +250,24 @@ export default function AgendasPage() {
       }
     }
 
+    setPerfilJornada("COMPLETA");
     setNuevaHoraInicio("08:00");
     setNuevaHoraFin("17:00");
     setNuevaDuracionMin(20);
     setNuevoPorcentajeCuota(30);
+    setBloquesApagados({});
     setModalCrearAbierto(true);
+    emitDemoEvent("some-modal-opened");
+  };
+
+  const aplicarPerfilJornada = (perfilId: PerfilJornada) => {
+    setPerfilJornada(perfilId);
+    const found = PERFILES_JORNADA.find((p) => p.id === perfilId);
+    if (found?.inicio && found?.fin) {
+      setNuevaHoraInicio(found.inicio);
+      setNuevaHoraFin(found.fin);
+    }
+    setBloquesApagados({});
   };
 
   // Sincronizar profesional -> especialidad en modal
@@ -244,7 +281,7 @@ export default function AgendasPage() {
     }
   };
 
-  // Previsualizador en vivo dentro del modal
+  // Candidatos de bloques horarios y cálculo en vivo de encendidos + cuota 60+
   const previsualizacionModal = useMemo(() => {
     const toMin = (hhmm: string) => {
       const [h, m] = hhmm.split(":").map(Number);
@@ -254,12 +291,20 @@ export default function AgendasPage() {
     const fin = toMin(nuevaHoraFin);
 
     if (isNaN(ini) || isNaN(fin) || ini >= fin || nuevaDuracionMin <= 0) {
-      return { total: 0, cuota: 0, colacionOmitida: 0 };
+      return {
+        candidatos: [] as string[],
+        habilitados: [] as string[],
+        cuotaHoras: new Set<string>(),
+        total: 0,
+        apagados: 0,
+        cuota: 0,
+        colacionOmitida: 0,
+      };
     }
 
     const COL_INI = 13 * 60;
     const COL_FIN = 14 * 60;
-    let count = 0;
+    const candidatos: string[] = [];
     let colacionCount = 0;
     let curr = ini;
 
@@ -268,15 +313,44 @@ export default function AgendasPage() {
       if (curr < COL_FIN && blockEnd > COL_INI) {
         colacionCount++;
       } else {
-        count++;
+        const hh = String(Math.floor(curr / 60)).padStart(2, "0");
+        const mm = String(curr % 60).padStart(2, "0");
+        candidatos.push(`${hh}:${mm}`);
       }
       curr += nuevaDuracionMin;
     }
 
+    const habilitados = candidatos.filter((h) => !bloquesApagados[h]);
     const cuota =
-      nuevaEsp === "MEDICINA_GENERAL" ? Math.round((count * nuevoPorcentajeCuota) / 100) : 0;
-    return { total: count, cuota, colacionOmitida: colacionCount };
-  }, [nuevaHoraInicio, nuevaHoraFin, nuevaDuracionMin, nuevoPorcentajeCuota, nuevaEsp]);
+      nuevaEsp === "MEDICINA_GENERAL" && habilitados.length > 0 && nuevoPorcentajeCuota > 0
+        ? Math.max(1, Math.round((habilitados.length * nuevoPorcentajeCuota) / 100))
+        : 0;
+
+    const cuotaHoras = new Set<string>();
+    for (let i = 1; i < habilitados.length && cuotaHoras.size < cuota; i += 2) {
+      cuotaHoras.add(habilitados[i]);
+    }
+    for (let i = 0; i < habilitados.length && cuotaHoras.size < cuota; i += 2) {
+      cuotaHoras.add(habilitados[i]);
+    }
+
+    return {
+      candidatos,
+      habilitados,
+      cuotaHoras,
+      total: habilitados.length,
+      apagados: candidatos.length - habilitados.length,
+      cuota,
+      colacionOmitida: colacionCount,
+    };
+  }, [nuevaHoraInicio, nuevaHoraFin, nuevaDuracionMin, nuevoPorcentajeCuota, nuevaEsp, bloquesApagados]);
+
+  const toggleBloqueCandidato = (hora: string) => {
+    setBloquesApagados((prev) => ({
+      ...prev,
+      [hora]: !prev[hora],
+    }));
+  };
 
   // Publicar nueva agenda
   const handleCrearAgendaSubmit = async (e: React.FormEvent) => {
@@ -297,6 +371,7 @@ export default function AgendasPage() {
           hora_fin: nuevaHoraFin,
           duracion_bloque_min: nuevaDuracionMin,
           porcentaje_cuota_mayor: nuevaEsp === "MEDICINA_GENERAL" ? nuevoPorcentajeCuota : 0,
+          bloques_seleccionados: previsualizacionModal.habilitados,
         }),
       });
 
@@ -317,6 +392,7 @@ export default function AgendasPage() {
       setModalCrearAbierto(false);
       setFechaSeleccionada(nuevaFecha);
       await cargarAgendas();
+      emitDemoEvent("agenda-created");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error desconocido al crear agenda";
       setErrorModal(msg);
@@ -405,6 +481,21 @@ export default function AgendasPage() {
     return "agendas-slot-btn-available";
   };
 
+  const getAgendasBoxDia = (boxId: string, fecha: string) => {
+    const delBox = agendas.filter(
+      (a) => a.box_id === boxId && a.fecha === fecha && a.hora_fin > "08:00"
+    );
+    const agendaPrincipal = delBox.find((a) => a.activa) || delBox[0] || null;
+    const bloquesCombinados: Array<{ bloque: BloqueDetalle; agenda: AgendaMedica }> = [];
+    for (const ag of delBox) {
+      const lista = ag.bloques_horarios || ag.bloques || [];
+      for (const b of lista) {
+        bloquesCombinados.push({ bloque: b, agenda: ag });
+      }
+    }
+    return { agendaBox: agendaPrincipal, bloquesCombinados };
+  };
+
   return (
     <div className="agendas-page">
       
@@ -428,6 +519,8 @@ export default function AgendasPage() {
           {/* Botón de Publicación Destacado */}
           <button
             type="button"
+            id="btn-abrir-crear-agenda"
+            data-demo-target="some-open-create-agenda"
             onClick={() => abrirModalCrear()}
             className="agendas-btn-create"
           >
@@ -603,10 +696,7 @@ export default function AgendasPage() {
           {/* ========================================================================= */}
           <div className="agendas-mobile-boxes-list">
             {boxesFiltrados.map((box) => {
-              const agendaBox = agendas.find(
-                (a) => a.box_id === box.id && a.fecha === fechaSeleccionada
-              );
-              const bloquesList = agendaBox?.bloques_horarios || agendaBox?.bloques || [];
+              const { agendaBox, bloquesCombinados } = getAgendasBoxDia(box.id, fechaSeleccionada);
 
               return (
                 <div key={box.id} className="agendas-mobile-box-card">
@@ -659,12 +749,12 @@ export default function AgendasPage() {
                       </div>
 
                       <div className="agendas-mobile-slots-grid">
-                        {bloquesList.map((bloque) => (
+                        {bloquesCombinados.map(({ bloque, agenda: agItem }) => (
                           <button
                             key={bloque.id}
                             type="button"
                             onClick={() =>
-                              setBloqueSeleccionado({ bloque, agenda: agendaBox })
+                              setBloqueSeleccionado({ bloque, agenda: agItem })
                             }
                             className={getSlotBtnClass(bloque)}
                           >
@@ -736,9 +826,7 @@ export default function AgendasPage() {
                 </div>
 
                 {boxesFiltrados.map((box) => {
-                  const agendaBox = agendas.find(
-                    (a) => a.box_id === box.id && a.fecha === fechaSeleccionada
-                  );
+                  const { agendaBox } = getAgendasBoxDia(box.id, fechaSeleccionada);
 
                   return (
                     <div
@@ -828,11 +916,10 @@ export default function AgendasPage() {
                         </div>
                       ) : (
                         boxesFiltrados.map((box) => {
-                          const agendaBox = agendas.find(
-                            (a) => a.box_id === box.id && a.fecha === fechaSeleccionada
-                          );
-                          const bloquesList = agendaBox?.bloques_horarios || agendaBox?.bloques || [];
-                          const bloque = bloquesList.find((b) => b.hora_inicio === hora);
+                          const { bloquesCombinados } = getAgendasBoxDia(box.id, fechaSeleccionada);
+                          const match = bloquesCombinados.find((item) => item.bloque.hora_inicio === hora);
+                          const bloque = match?.bloque;
+                          const agendaBox = match?.agenda;
 
                           return (
                             <div
@@ -1326,7 +1413,10 @@ export default function AgendasPage() {
       {/* ========================================================================= */}
       {modalCrearAbierto && (
         <div className="agendas-modal-backdrop">
-          <div className="agendas-modal-box-lg">
+          <div
+            className="agendas-modal-box-lg"
+            data-demo-target="some-agenda-modal-form"
+          >
             <div className="agendas-modal-header">
               <div>
                 <span className="agendas-modal-tag-pill">
@@ -1416,6 +1506,31 @@ export default function AgendasPage() {
                 />
               </div>
 
+              <div>
+                <span className="agendas-modal-field-label">
+                  Perfil de Jornada
+                </span>
+                <div className="agendas-profile-pills" role="group" aria-label="Perfiles de jornada">
+                  {PERFILES_JORNADA.map((perfil) => {
+                    const activo = perfilJornada === perfil.id;
+                    return (
+                      <button
+                        key={perfil.id}
+                        type="button"
+                        onClick={() => aplicarPerfilJornada(perfil.id)}
+                        aria-pressed={activo}
+                        className={activo ? "agendas-profile-pill-active" : "agendas-profile-pill"}
+                      >
+                        <span className="font-semibold">{perfil.label}</span>
+                        <span className={activo ? "text-[10px] text-mint-pale" : "text-[10px] text-text-muted dark:text-text-dark-muted"}>
+                          {perfil.rango}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="agendas-modal-grid-2">
                 <div>
                   <label className="agendas-modal-field-label">
@@ -1424,7 +1539,11 @@ export default function AgendasPage() {
                   <input
                     type="time"
                     value={nuevaHoraInicio}
-                    onChange={(e) => setNuevaHoraInicio(e.target.value)}
+                    onChange={(e) => {
+                      setPerfilJornada("PERSONALIZADO");
+                      setNuevaHoraInicio(e.target.value);
+                      setBloquesApagados({});
+                    }}
                     className="agendas-modal-input-mono"
                     required
                   />
@@ -1436,7 +1555,11 @@ export default function AgendasPage() {
                   <input
                     type="time"
                     value={nuevaHoraFin}
-                    onChange={(e) => setNuevaHoraFin(e.target.value)}
+                    onChange={(e) => {
+                      setPerfilJornada("PERSONALIZADO");
+                      setNuevaHoraFin(e.target.value);
+                      setBloquesApagados({});
+                    }}
                     className="agendas-modal-input-mono"
                     required
                   />
@@ -1450,7 +1573,10 @@ export default function AgendasPage() {
                   </label>
                   <select
                     value={nuevaDuracionMin}
-                    onChange={(e) => setNuevaDuracionMin(Number(e.target.value))}
+                    onChange={(e) => {
+                      setNuevaDuracionMin(Number(e.target.value));
+                      setBloquesApagados({});
+                    }}
                     className="agendas-modal-select"
                   >
                     <option value={15}>15 minutos</option>
@@ -1484,14 +1610,87 @@ export default function AgendasPage() {
                 </div>
               </div>
 
+              {/* Grilla interactiva para prender / apagar bloques puntuales */}
+              {previsualizacionModal.candidatos.length > 0 && (
+                <div className="agendas-blocks-picker-wrap">
+                  <div className="agendas-blocks-picker-header">
+                    <div>
+                      <span className="agendas-modal-field-label mb-0">
+                        Bloques de la Jornada ({previsualizacionModal.total}/{previsualizacionModal.candidatos.length} activos)
+                      </span>
+                      <span className="text-[11px] text-text-muted dark:text-text-dark-muted block">
+                        Haz clic en cualquier bloque para encenderlo o apagarlo según disponibilidad del profesional.
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setBloquesApagados({})}
+                        className="agendas-picker-mini-btn"
+                      >
+                        Encender todos
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allOff: Record<string, boolean> = {};
+                          for (const h of previsualizacionModal.candidatos) allOff[h] = true;
+                          setBloquesApagados(allOff);
+                        }}
+                        className="agendas-picker-mini-btn"
+                      >
+                        Apagar todos
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="agendas-blocks-picker-grid">
+                    {previsualizacionModal.candidatos.map((hora) => {
+                      const encendido = !bloquesApagados[hora];
+                      const esCuota = encendido && previsualizacionModal.cuotaHoras.has(hora);
+                      return (
+                        <button
+                          key={hora}
+                          type="button"
+                          aria-pressed={encendido}
+                          onClick={() => toggleBloqueCandidato(hora)}
+                          className={
+                            !encendido
+                              ? "agendas-block-toggle-off"
+                              : esCuota
+                              ? "agendas-block-toggle-senior"
+                              : "agendas-block-toggle-on"
+                          }
+                          title={
+                            !encendido
+                              ? `${hora} apagado (clic para habilitar)`
+                              : esCuota
+                              ? `${hora} habilitado · ★ Cuota 60+`
+                              : `${hora} habilitado`
+                          }
+                        >
+                          <span className="font-mono">{hora}</span>
+                          {esCuota && <span className="text-[9px] leading-none">★ 60+</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Previsualizador */}
               <div className="agendas-preview-box">
                 <div className="agendas-preview-title">
-                  Previsualizador Automático de Bloques:
+                  Resumen de Publicación:
                 </div>
                 <div className="agendas-modal-row">
-                  <span className="agendas-modal-label">Bloques hábiles a crear:</span>
-                  <strong className="agendas-modal-warn-strong">{previsualizacionModal.total} cupos</strong>
+                  <span className="agendas-modal-label">Bloques hábiles a publicar:</span>
+                  <strong className="agendas-modal-warn-strong">
+                    {previsualizacionModal.total} cupos
+                    {previsualizacionModal.apagados > 0
+                      ? ` (${previsualizacionModal.apagados} apagados)`
+                      : ""}
+                  </strong>
                 </div>
                 <div className="agendas-modal-row">
                   <span className="agendas-modal-label">Pausa colación 13:00-14:00 (Omitida):</span>
@@ -1506,7 +1705,7 @@ export default function AgendasPage() {
                       </span>
                     </div>
                     <div className="agendas-preview-note">
-                      * Se asignan de forma intercalada (08:20, 09:00...) y se liberan a todo público 30 min antes si no son tomados.
+                      * Se asignan de forma intercalada sobre los bloques activos y se liberan a todo público 30 min antes si no son tomados.
                     </div>
                   </>
                 ) : (
@@ -1519,6 +1718,8 @@ export default function AgendasPage() {
               <div className="agendas-modal-actions">
                 <button
                   type="submit"
+                  id="btn-submit-crear-agenda"
+                  data-demo-target="some-submit-agenda"
                   disabled={guardandoAgenda || previsualizacionModal.total === 0}
                   className="agendas-modal-submit-btn"
                 >

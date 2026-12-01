@@ -1,0 +1,73 @@
+@reference "../../app/globals.css";
+
+.demo-topbar {
+  @apply print:hidden sticky top-0 z-[10000] w-full bg-slate-900/90 backdrop-blur-md text-slate-100 border-b border-white/10 shadow-xs font-sans;
+}
+
+.demo-topbar-inner {
+  @apply max-w-[1440px] mx-auto px-3 sm:px-5 py-1 flex flex-wrap items-center justify-between gap-2 text-[11px];
+}
+
+.demo-topbar-left {
+  @apply flex flex-wrap items-center gap-1.5 min-w-0 flex-1;
+}
+
+.demo-topbar-badge {
+  @apply inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-primary/80 text-white font-semibold text-[10px] tracking-wide shrink-0;
+}
+
+.demo-topbar-dot {
+  @apply w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse;
+}
+
+.demo-topbar-speaker {
+  @apply px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-medium text-[10px] shrink-0;
+}
+
+.demo-topbar-progress {
+  @apply font-mono text-[10px] text-slate-300 shrink-0;
+}
+
+.demo-topbar-instruction {
+  @apply text-[11px] text-slate-200 font-normal leading-snug;
+}
+
+.demo-topbar-actions {
+  @apply flex flex-wrap items-center gap-1 shrink-0;
+}
+
+.demo-topbar-cta {
+  @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] transition cursor-pointer;
+}
+
+.demo-topbar-icon-btn {
+  @apply inline-flex items-center justify-center w-6 h-6 rounded bg-white/10 hover:bg-white/20 text-slate-100 transition cursor-pointer text-[11px] font-bold;
+}
+
+.demo-topbar-btn {
+  @apply inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-100 text-[10px] font-medium transition cursor-pointer disabled:opacity-50;
+}
+
+.demo-topbar-btn-exit {
+  @apply inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 hover:bg-rose-500/25 text-slate-300 hover:text-rose-200 text-[10px] font-medium transition cursor-pointer;
+}
+
+.demo-paused-pill {
+  @apply print:hidden fixed bottom-4 right-4 z-[10000] inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 text-slate-100 border border-white/15 shadow-lg text-[11px] font-medium backdrop-blur-md;
+}
+
+.demo-paused-resume-btn {
+  @apply px-2.5 py-0.5 rounded-full bg-teal-primary hover:bg-teal-hover text-white font-semibold text-[10px] transition cursor-pointer;
+}
+
+/* Borde directo sobre el elemento activo: sin brillo, sin fondo oscuro y se mueve nativamente con el scroll */
+.demo-target-highlight {
+  outline: 2px solid #14b8a6 !important;
+  outline-offset: 2px;
+  transition: outline-color 0.15s ease;
+}
+
+.demo-target-nudge {
+  outline: 2.5px solid #f59e0b !important;
+  outline-offset: 2px;
+}

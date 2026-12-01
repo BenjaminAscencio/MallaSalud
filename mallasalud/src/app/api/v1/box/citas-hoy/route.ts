@@ -18,7 +18,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const data = await obtenerCitasHoyBox(auth.session.profesionalId);
+    const demoMode =
+      req.nextUrl.searchParams.get("demo") === "1" ||
+      req.headers.get("x-demo-mode") === "1";
+    const data = await obtenerCitasHoyBox(auth.session.profesionalId, { demoMode });
     return NextResponse.json(data, { status: 200 });
   } catch (error: unknown) {
     if (error instanceof BoxError) {

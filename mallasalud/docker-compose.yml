@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-mallasalud_password}
       POSTGRES_DB: ${DB_NAME:-mallasalud_db}
     ports:
-      - "${DB_PORT:-5433}:5432"
+      - "${DB_PORT:-5439}:5432"
     volumes:
       - mallasalud_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -33,7 +33,7 @@ services:
         required: false
     command: sh -c "find .next -mindepth 1 -delete 2>/dev/null || true; npx prisma generate && npx prisma db push && node scripts/seed-if-empty.mjs && npm run dev"
     ports:
-      - "${PORT:-3000}:3000"
+      - "${PORT:-3100}:3000"
     environment:
       DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-mallasalud_password}@postgres:5432/${DB_NAME:-mallasalud_db}?schema=public
       NODE_ENV: development
@@ -72,7 +72,7 @@ services:
       - path: .env
         required: false
     ports:
-      - "${STUDIO_PORT:-5555}:5555"
+      - "${STUDIO_PORT:-5566}:5555"
     environment:
       DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-mallasalud_password}@postgres:5432/${DB_NAME:-mallasalud_db}?schema=public
     volumes:

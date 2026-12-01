@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { DemoModeProvider } from "@/components/demo/DemoModeProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -28,7 +29,9 @@ export default function RootLayout({
       data-scroll-behavior="smooth"
       className={`${geistSans.variable} ${geistMono.variable} layout-html`}
     >
-      <body className="layout-body">{children}</body>
+      <body className="layout-body">
+        <DemoModeProvider>{children}</DemoModeProvider>
+      </body>
     </html>
   );
 }

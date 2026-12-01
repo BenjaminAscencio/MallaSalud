@@ -5,7 +5,7 @@
 }
 
 .login-card {
-  @apply w-full max-w-md bg-white dark:bg-surface-dark rounded-2xl border border-border-subtle dark:border-border-dark shadow-lg p-6 sm:p-8 space-y-6;
+  @apply w-full max-w-md bg-white dark:bg-surface-dark rounded-2xl border border-border-subtle dark:border-border-dark shadow-sm p-6 sm:p-8 space-y-5;
 }
 
 .login-brand {
@@ -13,7 +13,7 @@
 }
 
 .login-logo-box {
-  @apply w-11 h-11 rounded-xl bg-surface-bg dark:bg-surface-dark-elevated border border-border-subtle dark:border-border-dark-accent p-1.5 flex items-center justify-center;
+  @apply w-10 h-10 rounded-xl bg-surface-bg dark:bg-surface-dark-elevated border border-border-subtle dark:border-border-dark-accent p-1.5 flex items-center justify-center shrink-0;
 }
 
 .login-title {
@@ -22,6 +22,10 @@
 
 .login-subtitle {
   @apply text-xs text-text-muted dark:text-text-dark-muted;
+}
+
+.login-intro {
+  @apply text-xs text-text-muted dark:text-text-dark-muted leading-relaxed border-l-3 border-teal-primary/50 pl-3 py-0.5;
 }
 
 .login-form {
@@ -33,7 +37,7 @@
 }
 
 .login-input {
-  @apply w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface-dark-bg border border-border-subtle dark:border-border-dark-subtle text-sm text-text-main dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-primary/40 transition;
+  @apply w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-surface-dark-bg border border-border-subtle dark:border-border-dark-subtle text-sm text-text-main dark:text-white focus:border-teal-primary transition;
 }
 
 .login-submit {
@@ -45,7 +49,7 @@
 }
 
 .login-details {
-  @apply rounded-xl border border-border-subtle dark:border-border-dark bg-mint-lightest/60 dark:bg-surface-dark-bg p-3 text-xs;
+  @apply rounded-xl border border-border-subtle dark:border-border-dark bg-slate-50/70 dark:bg-surface-dark-bg p-3 text-xs;
 }
 
 .login-details-summary {
@@ -53,5 +57,5 @@
 }
 
 .login-demo-btn {
-  @apply w-full text-left px-2.5 py-1.5 rounded-lg bg-white dark:bg-surface-dark border border-border-subtle dark:border-border-dark hover:border-teal-primary text-[11px] flex items-center justify-between gap-2 transition cursor-pointer;
+  @apply w-full text-left px-3 py-2 rounded-lg bg-white dark:bg-surface-dark border border-border-subtle dark:border-border-dark hover:border-teal-primary text-[11px] flex items-center justify-between gap-2 transition cursor-pointer;
 }

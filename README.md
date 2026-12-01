@@ -33,6 +33,36 @@ El sistema proporciona una plataforma omnicanal que sincroniza en tiempo real la
 
 ---
 
+## Metodología de Trabajo
+
+El equipo trabajó bajo un **enfoque Ágil iterativo (Scrum / Kanban simplificado)** organizado en las tres fases del proceso Capstone (`Fase 1`, `Fase 2` y `Fase 3`):
+
+* **Definición y Priorización:** Levantamiento de *Product Vision*, *Product Backlog* priorizado por historias de usuario (`HU-001` a `HU-008`), *Definition of Done* (DoD) y *Documento de Diseño* en [`Fase 2/Evidencias Proyecto`](Fase%202/Evidencias%20Proyecto).
+* **Iteraciones y Seguimiento:** Entregas semanales incrementales respaldadas con **Actas de Control de Avances** (`S7`, `S9`, `S11`, `S13`) y evidencias en video del progreso funcional.
+* **Control de Versiones y Calidad:** Repositorio centralizado en GitHub (`main`), pruebas automatizadas end-to-end (`scripts/test-api.mjs`), validación estricta con TypeScript y empaquetado reproducible en Docker.
+
+---
+
+## Arquitectura de la Solución
+
+MallaSalud implementa una **arquitectura monolítica modular contenerizada** centrada en una fuente única de verdad en PostgreSQL para evitar doble reserva entre canales:
+
+```text
+  [ Canales de Atención ]                 [ Núcleo Next.js 16 + API REST ]              [ Datos e Integraciones ]
+┌───────────────────────────┐         ┌─────────────────────────────────────┐       ┌───────────────────────────────┐
+│ Portal Paciente (WEB)     ├────────►│ App Router (SSR + Rutas Protegidas)  │       │ PostgreSQL 16 + Prisma ORM    │
+├───────────────────────────┤         │  • RBAC HttpOnly HMAC-SHA256        ├──────►│  • Índice único parcial       │
+│ Intranet SOME / Box Médico├────────►│  • Retención atómica TTL 120s       │       │    (cero sobreventa)          │
+├───────────────────────────┤         │  • Motor Híbrido VOZ_IVR:           │       └───────────────────────────────┘
+│ Teléfono Público / Twilio │         │    Reglas NLU (<10ms) + Gemini API  │       ┌───────────────────────────────┐
+│ (Voz Polly.Lupe + DTMF)   ├────────►│  • Generación TwiML & SMS GSM-7     ├──────►│ Twilio Cloud + Tunnel HTTPS   │
+└───────────────────────────┘         └─────────────────────────────────────┘       │ (Cloudflare QuickTunnel)      │
+                                                                                    └───────────────────────────────┘
+                 Contenerización Docker Compose: app (:3100) + postgres (:5439) + studio (:5566) + tunnel
+```
+
+---
+
 ## Tecnologías Utilizadas
 
 ### Frontend
@@ -43,7 +73,7 @@ El sistema proporciona una plataforma omnicanal que sincroniza en tiempo real la
 
 ### Backend, Telefonía e IA
 * **[Node.js](https://nodejs.org/) & [TypeScript](https://www.typescriptlang.org/):** Tipado estricto en rutas de API y servicios transaccionales.
-* **[Twilio Voice & Messaging](https://www.twilio.com/):** Telefonía programable (`Polly.Mia-Neural`, captura `es-CL` y DTMF con separación estricta Voz vs. Teclado) y despacho real de tickets SMS GSM-7 (`<= 160` caracteres), con respaldo automático para cuentas Free Trial (`572006`).
+* **[Twilio Voice & Messaging](https://www.twilio.com/):** Telefonía programable (`Polly.Lupe-Neural`, captura `es-CL` y DTMF con separación estricta Voz vs. Teclado) y despacho real de tickets SMS GSM-7 (`<= 160` caracteres), con respaldo automático para cuentas Free Trial (`572006`).
 * **Motor Conversacional Híbrido:** Reglas deterministas (`<10ms`), acumulación de RUT en pausas, tolerancia fonética/rotacismo y respaldo semántico con **Google Gemini API**.
 * **Algoritmo Módulo 11:** Validación estricta de RUT chileno en backend y frontend.
 * **Transacciones Atómicas & Seguridad RBAC:** Retención temporal `TTL 120s`, índice único parcial en PostgreSQL y cookies `HttpOnly` firmadas (`HMAC-SHA256` vía Web Crypto API).
@@ -73,9 +103,9 @@ docker compose up -d --build
 > *El proyecto arranca **incluso sin archivo `.env`**: si PostgreSQL está vacío, `scripts/seed-if-empty.mjs` carga automáticamente pacientes, profesionales, credenciales RBAC, boxes y agendas del día y de mañana.*
 
 ### Servicios levantados automáticamente
-1. **`mallasalud_app`**: Aplicación Next.js en [http://localhost:3000](http://localhost:3000) (sincroniza esquema Prisma y ejecuta auto-seed inicial).
-2. **`mallasalud_postgres`**: Base de datos PostgreSQL 16 en el puerto `5433` (interno `5432`).
-3. **`mallasalud_studio`**: Explorador visual Prisma Studio en [http://localhost:5555](http://localhost:5555).
+1. **`mallasalud_app`**: Aplicación Next.js en [http://localhost:3100](http://localhost:3100) (sincroniza esquema Prisma y ejecuta auto-seed inicial).
+2. **`mallasalud_postgres`**: Base de datos PostgreSQL 16 en el puerto `5439` (interno `5432`).
+3. **`mallasalud_studio`**: Explorador visual Prisma Studio en [http://localhost:5566](http://localhost:5566).
 4. **`mallasalud_tunnel`**: Túnel HTTPS Cloudflare autodetectado automáticamente en `/ivr` y `/api/twilio/voice`.
 
 ### (Opcional) Habilitar llamadas reales y SMS vía Twilio + Gemini
@@ -93,13 +123,13 @@ docker compose up -d --force-recreate app
 
 | Módulo / Canal | Enlace Local | Acceso / Rol RBAC | Descripción y Alcance |
 | :--- | :--- | :--- | :--- |
-| **Portal Paciente (HU-001/002/008)** | [http://localhost:3000](http://localhost:3000) | **Público (Pacientes)** | Identificación por RUT (Módulo 11), aviso educativo NSP en 1 clic, retención temporal atómica **TTL 120s** (`BLOQUEO_TEMPORAL`), reserva web (`WEB`) con comprobante `MS-XXXXXX`, impresión/PDF y anulación oportuna (`>= 30 min`, `CANCELADA_OPORTUNA`). |
-| **Acceso Funcionarios (RBAC)** | [http://localhost:3000/login](http://localhost:3000/login) | **Intranet** | Inicio de sesión institucional con cookie `HttpOnly` firmada (`HMAC-SHA256`) y protección en `src/proxy.ts` para separar el Portal Paciente de las vistas internas. |
-| **Calendario SOME (HU-005)** | [http://localhost:3000/some/agendas](http://localhost:3000/some/agendas) | **Rol `SOME`** | Matriz diaria por boxes, vista semanal, exclusión automática de colación (`13:00–14:00`), cuota 60+ intercalada y pausa de agendas (`BLOQUEADO_SOME`). |
-| **Ventanilla SOME (HU-006)** | [http://localhost:3000/some/ventanilla](http://localhost:3000/some/ventanilla) | **Rol `SOME`** | Mesón presencial (`VENTANILLA_SOME`), Alta Rápida de pacientes, atajos de teclado, ticket térmico 80mm (`@media print`) y prioridad de cupos `⚡ Liberado`. |
-| **Central Telefónica IA (VOZ_IVR)** | [http://localhost:3000/ivr](http://localhost:3000/ivr) | **Rol `SOME`** | Monitor en vivo, simulador de voz y teclado DTMF, detección automática de túnel HTTPS, llamadas entrantes/salientes Twilio (`Polly.Mia-Neural`) y **Bandeja de Auditoría SMS GSM-7**. |
-| **Panel Box Clínico (HU-007)** | [http://localhost:3000/doctor](http://localhost:3000/doctor) | **Rol `PROFESIONAL`** | Vista operativa **Zero Dashboard** exclusiva del tratante: registra `ATENDIDA` o `NO_ASISTE` (validando tolerancia de **15 min** e incrementando `contador_inasistencias + 1`), bloqueando citas futuras (`422`) y accesos cruzados (`403`). |
-| **Base de Datos (Prisma Studio)** | [http://localhost:5555](http://localhost:5555) | **Local / Admin** | Explorador visual de tablas, relaciones, índice único parcial (`idx_citas_bloque_activa_unique`), `canal_origen` y `registro_sms`. |
+| **Portal Paciente (HU-001/002/008)** | [http://localhost:3100](http://localhost:3100) | **Público (Pacientes)** | Identificación por RUT (Módulo 11), aviso educativo NSP en 1 clic, retención temporal atómica **TTL 120s** (`BLOQUEO_TEMPORAL`), reserva web (`WEB`) con comprobante `MS-XXXXXX`, impresión/PDF y anulación oportuna (`>= 30 min`, `CANCELADA_OPORTUNA`). |
+| **Acceso Funcionarios (RBAC)** | [http://localhost:3100/login](http://localhost:3100/login) | **Intranet** | Inicio de sesión institucional con cookie `HttpOnly` firmada (`HMAC-SHA256`) y protección en `src/proxy.ts` para separar el Portal Paciente de las vistas internas. |
+| **Calendario SOME (HU-005)** | [http://localhost:3100/some/agendas](http://localhost:3100/some/agendas) | **Rol `SOME`** | Matriz diaria por boxes, vista semanal, exclusión automática de colación (`13:00–14:00`), cuota 60+ intercalada y pausa de agendas (`BLOQUEADO_SOME`). |
+| **Ventanilla SOME (HU-006)** | [http://localhost:3100/some/ventanilla](http://localhost:3100/some/ventanilla) | **Rol `SOME`** | Mesón presencial (`VENTANILLA_SOME`), Alta Rápida de pacientes, atajos de teclado, ticket térmico 80mm (`@media print`) y prioridad de cupos `⚡ Liberado`. |
+| **Central Telefónica IA (VOZ_IVR)** | [http://localhost:3100/ivr](http://localhost:3100/ivr) | **Rol `SOME`** | Monitor en vivo, simulador de voz y teclado DTMF, detección automática de túnel HTTPS, llamadas entrantes/salientes Twilio (`Polly.Lupe-Neural`) y **Bandeja de Auditoría SMS GSM-7**. |
+| **Panel Box Clínico (HU-007)** | [http://localhost:3100/doctor](http://localhost:3100/doctor) | **Rol `PROFESIONAL`** | Vista operativa **Zero Dashboard** exclusiva del tratante: registra `ATENDIDA` o `NO_ASISTE` (validando tolerancia de **15 min** e incrementando `contador_inasistencias + 1`), bloqueando citas futuras (`422`) y accesos cruzados (`403`). |
+| **Base de Datos (Prisma Studio)** | [http://localhost:5566](http://localhost:5566) | **Local / Admin** | Explorador visual de tablas, relaciones, índice único parcial (`idx_citas_bloque_activa_unique`), `canal_origen` y `registro_sms`. |
 
 ---
 
@@ -130,7 +160,7 @@ docker compose up -d --force-recreate app
 
 ## Canal Telefónico Híbrido (Voz + DTMF) y Ticket SMS Real
 
-1. Inicia sesión como **SOME** en [http://localhost:3000/login](http://localhost:3000/login) y abre [http://localhost:3000/ivr](http://localhost:3000/ivr).
+1. Inicia sesión como **SOME** en [http://localhost:3100/login](http://localhost:3100/login) y abre [http://localhost:3100/ivr](http://localhost:3100/ivr).
 2. El sistema detecta automáticamente la URL HTTPS del túnel (`http://tunnel:20241/quicktunnel`) o usa `PUBLIC_WEBHOOK_BASE_URL` en la nube.
 3. Puedes probar sin teléfono usando el **simulador de voz** y el **teclado DTMF en pantalla**, o con llamadas reales Twilio:
    - **Separación estricta de modalidad (`modoInteraccion`):** tras la bienvenida inicial, si el usuario habla (`VOZ`), las respuestas eliminan toda referencia a botones/teclas; si marca (`TECLADO`), el `<Gather input="dtmf">` escucha solo tonos y no menciona hablar.
@@ -176,9 +206,22 @@ docker compose down
 
 ```text
 MallaSalud/
-├── .gitignore                                  # Bloquea .env, llaves *.pem/*.key y temporales
+├── .gitignore                                  # Bloquea .env, llaves *.pem/*.key, temporales y locales
 ├── docker-compose.yml                          # Punto de entrada raíz (include mallasalud/docker-compose.yml)
 ├── README.md                                   # Documentación principal del repositorio
+├── Fase 1/
+│   ├── Evidencias grupales/                    # Entregables grupales de Fase 1
+│   └── Evidencias individuales/                # Autoevaluaciones y diarios reflexivos
+├── Fase 2/
+│   ├── Evidencias Proyecto/
+│   │   ├── Actas Control de Avances/           # Actas de avance semanal (S7, S9, S11, S13)
+│   │   └── ...                                 # Product Vision, Backlog, DoD, Documento de Diseño
+│   ├── Evidencias grupales/                    # Guías y presentaciones de avance
+│   └── Evidencias individuales/                # Diarios reflexivos individuales
+├── Fase 3/
+│   ├── Evidencias grupales/                    # PPT Defensa Final
+│   └── Evidencias individuales/                # Carpeta lista para evidencias individuales de Fase 3
+├── Video avance/                               # Videos de avance y maqueta del sistema
 └── mallasalud/
     ├── .env.example                            # Plantilla documentada de variables (sin secretos)
     ├── Dockerfile                              # Imagen producción Next.js + Prisma + auto-seed

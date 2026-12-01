@@ -119,3 +119,7 @@
 .site-footer-subfooter-authors {
   @apply text-white font-medium;
 }
+
+.site-footer-demo-trigger {
+  @apply text-[11px] font-medium text-mint-medium/80 hover:text-white underline-offset-4 hover:underline transition-colors cursor-pointer disabled:opacity-50;
+}

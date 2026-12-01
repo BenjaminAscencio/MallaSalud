@@ -12,7 +12,10 @@ import {
   ArrowRightOnRectangleIcon,
   SunIcon,
   MoonIcon,
+  PlayCircleIcon,
 } from "@heroicons/react/24/outline";
+import FontScaleControl from "./FontScaleControl";
+import { useDemoMode } from "@/components/demo/DemoModeProvider";
 import "./IntranetHeader.css";
 
 interface AuthUser {
@@ -27,16 +30,19 @@ interface AuthUser {
 export default function IntranetHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const { status, isPreparingDb, startDemo, resumeDemo } = useDemoMode();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [modoOscuro, setModoOscuro] = useState(false);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("mallasalud_theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    if (savedTheme === "dark" || (!savedTheme && prefersDark)) {
+    if (savedTheme === "dark") {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setModoOscuro(true);
       document.documentElement.classList.add("dark");
+    } else {
+      setModoOscuro(false);
+      document.documentElement.classList.remove("dark");
     }
 
     fetch("/api/v1/auth/me")
@@ -77,12 +83,12 @@ export default function IntranetHeader() {
       icon: CalendarDaysIcon,
     },
     {
-      label: "Ventanilla Presencial",
+      label: "Ventanilla",
       href: "/some/ventanilla",
       icon: BuildingStorefrontIcon,
     },
     {
-      label: "Central Telefónica (IVR)",
+      label: "Central Telefónica",
       href: "/ivr",
       icon: PhoneIcon,
     },
@@ -124,7 +130,7 @@ export default function IntranetHeader() {
               <span className="intranet-title">
                 MALLA<span className="text-teal-primary dark:text-teal-accent">SALUD</span>
               </span>
-              <span className="intranet-badge">Intranet Institucional</span>
+              <span className="intranet-badge">Intranet</span>
             </div>
           </div>
 
@@ -149,20 +155,22 @@ export default function IntranetHeader() {
             {user && (
               <div className="intranet-user-chip">
                 <span className="intranet-role-tag">
-                  {user.rol === "PROFESIONAL" ? "Box Clínico" : "SOME"}
+                  {user.rol === "PROFESIONAL" ? "Box" : "SOME"}
                 </span>
-                <span className="font-semibold text-text-main dark:text-white truncate max-w-[180px]">
+                <span className="font-semibold text-text-main dark:text-white truncate max-w-[160px]">
                   {user.nombre}
                 </span>
               </div>
             )}
+
+            <FontScaleControl compact />
 
             <button
               type="button"
               onClick={toggleModoOscuro}
               className="intranet-theme-btn"
               title={modoOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-              aria-label="Alternar modo oscuro"
+              aria-label={modoOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
             >
               {modoOscuro ? (
                 <SunIcon className="w-4 h-4 text-amber-300" />
@@ -171,13 +179,34 @@ export default function IntranetHeader() {
               )}
             </button>
 
-            <Link href="/" className="intranet-portal-link" title="Ver portal público de pacientes">
+            {status !== "active" && (
+              <button
+                type="button"
+                onClick={() => (status === "paused" ? resumeDemo() : startDemo())}
+                disabled={isPreparingDb}
+                className="intranet-demo-btn"
+                title={status === "paused" ? "Reanudar Demo Guiada" : "Iniciar Demo Guiada"}
+              >
+                <PlayCircleIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {isPreparingDb ? "Preparando..." : status === "paused" ? "Reanudar Demo" : "Demo"}
+                </span>
+              </button>
+            )}
+
+            <Link
+              href="/"
+              data-demo-target="intranet-go-portal"
+              className="intranet-portal-link"
+              title="Ver portal público de pacientes"
+            >
               Portal Paciente ↗
             </Link>
 
             <button
               type="button"
               id="btn-logout-intranet"
+              data-demo-target="intranet-logout"
               onClick={handleLogout}
               className="intranet-logout-btn"
             >

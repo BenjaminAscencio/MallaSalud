@@ -11,18 +11,17 @@ import {
   SunIcon,
   MoonIcon,
 } from "@heroicons/react/24/outline";
+import FontScaleControl from "./FontScaleControl";
 import "./Header.css";
 
 export default function Header() {
   const pathname = usePathname();
   const [menuAbierto, setMenuAbierto] = useState(false);
-  const [fontGrande, setFontGrande] = useState(false);
   const [modoOscuro, setModoOscuro] = useState(false);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("mallasalud_theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    if (savedTheme === "dark" || (!savedTheme && prefersDark)) {
+    if (savedTheme === "dark") {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setModoOscuro(true);
       document.documentElement.classList.add("dark");
@@ -30,27 +29,7 @@ export default function Header() {
       setModoOscuro(false);
       document.documentElement.classList.remove("dark");
     }
-
-    const savedFont = localStorage.getItem("mallasalud_font");
-    if (savedFont === "grande") {
-      setFontGrande(true);
-      document.documentElement.classList.add("font-accessible-lg");
-    } else {
-      setFontGrande(false);
-      document.documentElement.classList.remove("font-accessible-lg");
-    }
   }, []);
-
-  const toggleTamanoTexto = (esGrande: boolean) => {
-    setFontGrande(esGrande);
-    if (esGrande) {
-      document.documentElement.classList.add("font-accessible-lg");
-      localStorage.setItem("mallasalud_font", "grande");
-    } else {
-      document.documentElement.classList.remove("font-accessible-lg");
-      localStorage.setItem("mallasalud_font", "normal");
-    }
-  };
 
   const toggleModoOscuro = () => {
     const nuevoModo = !modoOscuro;
@@ -86,8 +65,8 @@ export default function Header() {
               <Image
                 src="/logo-mallasalud.png"
                 alt="Logo MallaSalud"
-                width={44}
-                height={44}
+                width={40}
+                height={40}
                 priority
                 style={{ width: "auto", height: "auto" }}
                 className="site-header-logo-img"
@@ -101,13 +80,13 @@ export default function Header() {
                 <span className="site-header-brand-badge">CESFAM</span>
               </div>
               <span className="site-header-brand-subtitle">
-                Red de Salud Pública Primaria
+                Atención Primaria Pública
               </span>
             </div>
           </Link>
 
           {/* 2. Enlaces de Navegación Portal Paciente */}
-          <nav className="site-header-nav">
+          <nav className="site-header-nav" aria-label="Navegación principal">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
@@ -122,25 +101,18 @@ export default function Header() {
             })}
           </nav>
 
-          {/* 3. Acciones de Paciente: Accesibilidad + Modo Oscuro + Reservar */}
+          {/* 3. Acciones de Paciente: Accesibilidad 3 niveles + Modo Oscuro + Reservar */}
           <div className="site-header-actions">
-            <button
-              type="button"
-              onClick={() => toggleTamanoTexto(!fontGrande)}
-              className={fontGrande ? "site-header-a11y-toggle-active" : "site-header-a11y-toggle"}
-              title={fontGrande ? "Volver a letra normal" : "Aumentar tamaño de letra"}
-              aria-label={fontGrande ? "Volver a letra normal" : "Aumentar tamaño de letra"}
-              aria-pressed={fontGrande}
-            >
-              {fontGrande ? "A+" : "A"}
-            </button>
+            <div className="hidden sm:flex items-center">
+              <FontScaleControl />
+            </div>
 
             <button
               type="button"
               onClick={toggleModoOscuro}
               className="site-header-theme-btn"
               title={modoOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-              aria-label="Alternar modo oscuro"
+              aria-label={modoOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
             >
               {modoOscuro ? (
                 <SunIcon className="site-header-theme-icon-sun" />
@@ -176,18 +148,10 @@ export default function Header() {
         <div className="site-header-mobile-drawer">
           <div className="site-header-mobile-drawer-inner">
             <div className="site-header-mobile-controls">
-              <button
-                type="button"
-                onClick={() => toggleTamanoTexto(!fontGrande)}
-                className={
-                  fontGrande
-                    ? "site-header-mobile-a11y-btn-active"
-                    : "site-header-mobile-a11y-btn"
-                }
-                aria-pressed={fontGrande}
-              >
-                {fontGrande ? "A+" : "A"}
-              </button>
+              <div className="site-header-mobile-a11y">
+                <span className="site-header-mobile-a11y-label">Texto:</span>
+                <FontScaleControl showLabels />
+              </div>
 
               <button
                 type="button"
@@ -208,7 +172,7 @@ export default function Header() {
               </button>
             </div>
 
-            <nav className="site-header-mobile-nav-list">
+            <nav className="site-header-mobile-nav-list" aria-label="Navegación móvil">
               {navLinks.map((link) => {
                 const isActive = pathname === link.href;
                 return (

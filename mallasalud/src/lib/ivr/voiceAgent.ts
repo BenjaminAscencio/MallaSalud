@@ -11,6 +11,7 @@ import {
   nombreFranjaLegible,
   verificarOAgendarPorVoz,
   obtenerOpcionesPorFranjaPorVoz,
+  consultarDisponibilidadPorFranja,
   confirmarBloqueSugeridoPorVoz,
   reagendarCancelandoAnteriorPorVoz,
   cancelarCitaActivaPorVoz,
@@ -20,6 +21,7 @@ import {
   IvrCallSmsContext,
   IvrExpectedInput,
   IvrFranja,
+  IvrFranjaOption,
   IvrStep,
   IvrTranscriptEntry,
   VerificarOAgendarResult,
@@ -118,6 +120,7 @@ export function iniciarBienvenidaIvr(
   session.step = "INICIO";
   session.modoInteraccion = undefined;
   session.modoTeclado = undefined;
+  session.erroresConsecutivos = 0;
   if (telefonoLlamada) {
     session.telefonoLlamada = telefonoLlamada;
   }
@@ -181,6 +184,7 @@ function stepToExpectedInput(step?: IvrStep): IvrExpectedInput {
     case "ESPERANDO_ESPECIALIDAD":
     case "ESPERANDO_FRANJA":
     case "ELIGIENDO_HORA_FRANJA":
+    case "ELIGIENDO_HORA_REAGENDAMIENTO":
       return "menu";
     case "CONFIRMANDO_SUGERENCIA":
     case "CONFIRMANDO_REAGENDAMIENTO":
@@ -275,9 +279,13 @@ function esRechazo(text: string): boolean {
 function esIntencionCancelacion(text: string): boolean {
   if (!text) return false;
   const raw = normalizarPlano(text);
-  const quiereAnular = /\b(anula|anular|cancela|cancelar|suspender|dar de baja)\b/i.test(raw);
-  const quiereReagendar = /\b(reagenda|reagendar|cambiar|otra hora)\b/i.test(raw);
-  return quiereAnular && !quiereReagendar;
+  const quiereAnular = /\b(anul\w*|cancel\w*|suspend\w*|dar de baja|borr\w*|elimin\w*)\b/i.test(raw);
+  const quiereReagendar = /\b(reagend\w*|cambi\w*|mover\w*|otra hora|otro horario|nueva hora|nuevo horario)\b/i.test(raw);
+  const niegaAnular =
+    /\b(no\s+(quiero|deseo|voy a|necesito)|prefiero\s+no|mejor\s+no)\s+(anul\w*|cancel\w*)\b/i.test(
+      raw
+    );
+  return quiereAnular && !quiereReagendar && !niegaAnular;
 }
 
 function promptMenuEspecialidad(vocativo: string, esTeclado: boolean): string {
@@ -298,12 +306,11 @@ function promptMenuFranjas(especialidadNombre: string, esTeclado: boolean): stri
 function construirMensajeConfirmado(res: VerificarOAgendarResult, esTeclado: boolean): string {
   const voc = formatVocativo(res.pacienteNombre, res.esAdultoMayor);
   const codigo = res.codigoReserva || "";
-  const deletreo = codigo ? `, es decir, ${deletrearCodigoReserva(codigo)}` : "";
   const boxTxt = res.boxNumero ? ` en ${res.boxNumero}` : "";
   const extra = esTeclado
-    ? " Presione 9 si desea repetir su código, o puede colgar. ¡Que tenga un buen día!"
+    ? " Presione 9 si desea repetir su código, 0 para otra gestión, o puede colgar. ¡Que tenga un buen día!"
     : " ¡Que tenga un excelente día!";
-  return `Perfecto ${voc}, su cita para el RUT ${res.rut} ha quedado confirmada a las ${res.horaConfirmada} en ${res.especialidadNombre}${boxTxt}, con código ${codigo}${deletreo}. Le enviaremos un mensaje de texto con su ticket de atención.${extra}`;
+  return `Perfecto ${voc}, su cita para el RUT ${res.rut} ha quedado confirmada a las ${res.horaConfirmada} en ${res.especialidadNombre}${boxTxt}, con código ${codigo}. Le enviaremos un mensaje de texto con su ticket de atención.${extra}`;
 }
 
 function limpiarSugerenciasSession(callSid: string, codigoReserva?: string) {
@@ -311,6 +318,7 @@ function limpiarSugerenciasSession(callSid: string, codigoReserva?: string) {
     step: "COMPLETADO",
     estadoCita: "AGENDADO",
     status: "completed",
+    erroresConsecutivos: 0,
     horaSolicitada: undefined,
     horaSugerida: undefined,
     bloqueSugeridoId: undefined,
@@ -323,8 +331,73 @@ function limpiarSugerenciasSession(callSid: string, codigoReserva?: string) {
     citaExistenteCodigo: undefined,
     bloqueReagendarId: undefined,
     horaReagendar: undefined,
+    opcionesReagendar: undefined,
     opcionesFranja: undefined,
     codigoReserva,
+  });
+}
+
+function resetErroresIvr(callSid: string): void {
+  updateIvrSession(callSid, { erroresConsecutivos: 0 });
+}
+
+function registrarErrorIvrYResponder(
+  callSid: string,
+  baseReply: string,
+  step: IvrStep,
+  expectedInput: IvrExpectedInput,
+  extra?: Partial<VoiceAgentResult>
+): VoiceAgentResult {
+  const session = getOrCreateIvrSession(callSid);
+  const intentos = (session.erroresConsecutivos || 0) + 1;
+  if (intentos >= 3) {
+    updateIvrSession(callSid, {
+      step: "COMPLETADO",
+      status: "completed",
+      erroresConsecutivos: intentos,
+    });
+    return {
+      replyText:
+        "Disculpe, no logré captar su respuesta tras varios intentos. Puede volver a comunicarse con CESFAM MallaSalud cuando lo necesite. ¡Que tenga un buen día!",
+      shouldHangup: true,
+      engineUsed: extra?.engineUsed || "local_fallback",
+      expectedInput: "confirmation",
+      step: "COMPLETADO",
+      reservaData: extra?.reservaData,
+    };
+  }
+
+  updateIvrSession(callSid, {
+    step,
+    erroresConsecutivos: intentos,
+  });
+  return {
+    replyText: baseReply,
+    shouldHangup: false,
+    engineUsed: extra?.engineUsed || "local_fallback",
+    expectedInput,
+    step,
+    reservaData: extra?.reservaData,
+  };
+}
+
+function responderNoInscritoRescatable(
+  callSid: string,
+  res: VerificarOAgendarResult,
+  esTeclado: boolean,
+  engineUsed: VoiceAgentResult["engineUsed"]
+): VoiceAgentResult {
+  updateIvrSession(callSid, {
+    rut: undefined,
+    rutParcial: undefined,
+    estadoCita: "NO_INSCRITO",
+  });
+  const reply = esTeclado
+    ? `El RUT ${res.rut} no aparece inscrito en nuestro centro de salud. Si se equivocó en un dígito, marque nuevamente su RUT completo seguido de numeral, o acérquese a ventanilla SOME.`
+    : `El RUT ${res.rut} no aparece inscrito en nuestro centro de salud. Si se escuchó mal un dígito, dígame su RUT nuevamente con calma, o acérquese a ventanilla SOME.`;
+  return registrarErrorIvrYResponder(callSid, reply, "ESPERANDO_RUT", "rut", {
+    engineUsed,
+    reservaData: res,
   });
 }
 
@@ -343,31 +416,72 @@ function construirMensajeHoraOcupada(res: VerificarOAgendarResult, esTeclado: bo
   return `${vocativo}la hora de las ${res.horaSolicitada} en ${res.especialidadNombre} ya está tomada, pero tengo disponible a las ${unica} con ${res.profesionalNombre}. ¿Desea agendar esa hora?`;
 }
 
-function construirMensajeCitaDuplicada(res: VerificarOAgendarResult, esTeclado: boolean): string {
-  const voc = formatVocativo(res.pacienteNombre, res.esAdultoMayor);
-  if (res.horaReagendar && res.bloqueReagendarId) {
-    if (esTeclado) {
-      return `Hola ${voc}, ya tiene una cita médica agendada para hoy a las ${res.horaExistente} en ${res.especialidadNombre}, código ${res.codigoReserva}, y solo se permite una por día. Presione 1 para anular la anterior de las ${res.horaExistente} y reagendar para las ${res.horaReagendar}, o presione 2 para mantenerla.`;
-    }
-    return `Hola ${voc}, ya tiene una cita médica agendada para hoy a las ${res.horaExistente} en ${res.especialidadNombre}, código ${res.codigoReserva}, y solo se permite una por día. ¿Desea anular la anterior de las ${res.horaExistente} y reagendar para las ${res.horaReagendar}, o prefiere mantener su hora actual?`;
-  }
-  return `Hola ${voc}, ya tiene una cita agendada para hoy a las ${res.horaExistente} en ${res.especialidadNombre} con ${res.profesionalNombre}. Por normativa del CESFAM, solo se permite una cita activa al día.`;
+function esConsultaDisponibilidad(text: string): boolean {
+  if (!text) return false;
+  const raw = normalizarPlano(text);
+  return /\b(que\s+horas?\s+(tienen?|hay|quedan)|horarios?\s+disponibles?|horas?\s+disponibles?|que\s+horarios?\s+hay|cuando\s+tienen?\s+hora|ver\s+disponibilidad|consultar\s+disponibilidad|cuales\s+horas?\s+quedan|que\s+hay\s+(en\s+la|para\s+la)\s+(manana|tarde))\b/i.test(
+    raw
+  );
 }
 
-function guardarPendienteReagendamientoSession(callSid: string, res: VerificarOAgendarResult) {
+function construirMensajeCitaDuplicada(
+  res: VerificarOAgendarResult,
+  esTeclado: boolean,
+  horaExplicita?: string
+): string {
+  const voc = formatVocativo(res.pacienteNombre, res.esAdultoMayor);
+  if (horaExplicita && res.horaReagendar && res.bloqueReagendarId) {
+    const difiere = horaExplicita !== res.horaReagendar;
+    if (esTeclado) {
+      if (difiere) {
+        return `Hola ${voc}, ya tiene una cita médica agendada para hoy a las ${res.horaExistente} en ${res.especialidadNombre}, código ${res.codigoReserva}. La hora de las ${horaExplicita} no está disponible, pero puedo ofrecerle las ${res.horaReagendar}. Presione 1 para reagendar para las ${res.horaReagendar}, presione 2 para cancelar su hora actual, o presione 3 para mantenerla.`;
+      }
+      return `Hola ${voc}, ya tiene una cita médica agendada para hoy a las ${res.horaExistente} en ${res.especialidadNombre}, código ${res.codigoReserva}. Presione 1 para reagendar para las ${res.horaReagendar}, presione 2 para cancelar su hora actual, o presione 3 para mantenerla.`;
+    }
+    if (difiere) {
+      return `Hola ${voc}, ya tiene una cita médica agendada para hoy a las ${res.horaExistente} en ${res.especialidadNombre}, código ${res.codigoReserva}. La hora de las ${horaExplicita} no está disponible, pero tengo libre a las ${res.horaReagendar}. ¿Desea anular la anterior de las ${res.horaExistente} y reagendar para las ${res.horaReagendar}, cancelar su hora actual, o prefiere mantenerla?`;
+    }
+    return `Hola ${voc}, ya tiene una cita médica agendada para hoy a las ${res.horaExistente} en ${res.especialidadNombre}, código ${res.codigoReserva}. ¿Desea anular la anterior de las ${res.horaExistente} y reagendar para las ${res.horaReagendar}, cancelar su hora actual, o prefiere mantenerla?`;
+  }
+
+  if (esTeclado) {
+    return `Hola ${voc}, ya tiene una cita médica agendada para hoy a las ${res.horaExistente} en ${res.especialidadNombre}, código ${res.codigoReserva}, y solo se permite una por día. Presione 1 para reagendar en otro horario, presione 2 para cancelar su hora actual, o presione 3 para mantenerla.`;
+  }
+  return `Hola ${voc}, ya tiene una cita médica agendada para hoy a las ${res.horaExistente} en ${res.especialidadNombre}, código ${res.codigoReserva}, y solo se permite una por día. ¿Desea reagendar en otro horario, cancelar su hora actual, o mantenerla?`;
+}
+
+function construirMenuOpcionesReagendamiento(
+  opciones: IvrFranjaOption[],
+  esTeclado: boolean
+): string {
+  if (esTeclado) {
+    const lista = opciones.map((o, i) => `presione ${i + 1} para las ${o.hora}`).join(", ");
+    return `Horarios disponibles para reagendar: ${lista}, o presione 0 para volver.`;
+  }
+  const lista = opciones.map((o) => o.hora).join(", ");
+  return `Tengo estos horarios disponibles para reagendar: ${lista}. ¿Cuál de estas horas prefiere?`;
+}
+
+function guardarPendienteReagendamientoSession(
+  callSid: string,
+  res: VerificarOAgendarResult,
+  horaExplicita?: string
+) {
   updateIvrSession(callSid, {
-    step: res.bloqueReagendarId ? "CONFIRMANDO_REAGENDAMIENTO" : "COMPLETADO",
+    step: "CONFIRMANDO_REAGENDAMIENTO",
     estadoCita: "CITA_DUPLICADA",
     rut: res.rut,
     pacienteNombre: res.pacienteNombre,
     esAdultoMayor: res.esAdultoMayor,
     especialidad: res.especialidad,
     especialidadConfirmada: true,
+    horaSolicitada: horaExplicita,
     citaExistenteId: res.citaExistenteId,
     horaExistente: res.horaExistente,
     citaExistenteCodigo: res.codigoReserva,
     bloqueReagendarId: res.bloqueReagendarId,
     horaReagendar: res.horaReagendar,
+    opcionesReagendar: res.opcionesReagendar,
   });
 }
 
@@ -392,24 +506,18 @@ async function resolverHoraDirectaPorVoz(
   );
 
   if (res.status === "NO_INSCRITO") {
-    updateIvrSession(callSid, { step: "COMPLETADO", estadoCita: "NO_INSCRITO", status: "completed" });
-    return {
-      replyText: `El RUT ${res.rut} no se encuentra inscrito en nuestro centro de salud. Para solicitar horas médicas, debe acercarse presencialmente a la ventanilla SOME del CESFAM con su cédula de identidad.`,
-      shouldHangup: true,
-      engineUsed,
-      step: "COMPLETADO",
-      reservaData: res,
-    };
+    return responderNoInscritoRescatable(callSid, res, esTeclado, engineUsed);
   }
 
   if (res.status === "CITA_DUPLICADA") {
-    guardarPendienteReagendamientoSession(callSid, res);
+    resetErroresIvr(callSid);
+    guardarPendienteReagendamientoSession(callSid, res, horaInput);
     return {
-      replyText: construirMensajeCitaDuplicada(res, esTeclado),
-      shouldHangup: !res.bloqueReagendarId,
+      replyText: construirMensajeCitaDuplicada(res, esTeclado, horaInput),
+      shouldHangup: false,
       engineUsed,
-      expectedInput: res.bloqueReagendarId ? "confirmation" : undefined,
-      step: res.bloqueReagendarId ? "CONFIRMANDO_REAGENDAMIENTO" : "COMPLETADO",
+      expectedInput: "confirmation",
+      step: "CONFIRMANDO_REAGENDAMIENTO",
       reservaData: res,
     };
   }
@@ -435,6 +543,7 @@ async function resolverHoraDirectaPorVoz(
     res.status === "OCUPADO" &&
     (res.horaSugerida || res.horaSugeridaAntes || res.horaSugeridaDespues)
   ) {
+    resetErroresIvr(callSid);
     updateIvrSession(callSid, {
       step: "CONFIRMANDO_SUGERENCIA",
       rut: res.rut,
@@ -461,18 +570,19 @@ async function resolverHoraDirectaPorVoz(
   }
 
   updateIvrSession(callSid, {
-    step: "ESPERANDO_FRANJA",
+    especialidadConfirmada: false,
     horaSolicitada: undefined,
+    franjaSeleccionada: undefined,
     pacienteNombre: res.pacienteNombre,
     esAdultoMayor: res.esAdultoMayor,
   });
-  return {
-    replyText: `Lo lamento ${res.pacienteNombre || ""}, no nos quedan horas disponibles para hoy en ${res.especialidadNombre}.`,
-    shouldHangup: true,
-    engineUsed,
-    step: "COMPLETADO",
-    reservaData: res,
-  };
+  return registrarErrorIvrYResponder(
+    callSid,
+    `Lo lamento ${formatVocativo(res.pacienteNombre, res.esAdultoMayor) || ""}, no quedan horas disponibles para hoy en ${res.especialidadNombre}. ${promptMenuEspecialidad("", esTeclado)}`,
+    "ESPERANDO_ESPECIALIDAD",
+    "menu",
+    { engineUsed, reservaData: res }
+  );
 }
 
 async function resolverOpcionesFranja(
@@ -488,29 +598,30 @@ async function resolverOpcionesFranja(
   const res = await obtenerOpcionesPorFranjaPorVoz(rutInput, esp, franja);
 
   if (res.status === "NO_INSCRITO") {
-    updateIvrSession(callSid, { step: "COMPLETADO", estadoCita: "NO_INSCRITO", status: "completed" });
-    return {
-      replyText: `El RUT ${res.rut} no se encuentra inscrito en nuestro centro de salud. Debe acercarse presencialmente a ventanilla SOME con su cédula de identidad.`,
-      shouldHangup: true,
-      engineUsed,
-      step: "COMPLETADO",
-    };
+    return responderNoInscritoRescatable(
+      callSid,
+      { rut: res.rut, status: "NO_INSCRITO" },
+      esTeclado,
+      engineUsed
+    );
   }
 
   if (res.status === "CITA_DUPLICADA" && res.duplicada) {
+    resetErroresIvr(callSid);
     guardarPendienteReagendamientoSession(callSid, res.duplicada);
     return {
       replyText: construirMensajeCitaDuplicada(res.duplicada, esTeclado),
-      shouldHangup: !res.duplicada.bloqueReagendarId,
+      shouldHangup: false,
       engineUsed,
-      expectedInput: res.duplicada.bloqueReagendarId ? "confirmation" : undefined,
-      step: res.duplicada.bloqueReagendarId ? "CONFIRMANDO_REAGENDAMIENTO" : "COMPLETADO",
+      expectedInput: "confirmation",
+      step: "CONFIRMANDO_REAGENDAMIENTO",
       reservaData: res.duplicada,
     };
   }
 
   if (res.status === "SIN_DISPONIBILIDAD" || res.opciones.length === 0) {
     if (res.otrasFranjasDisponibles.length > 0) {
+      resetErroresIvr(callSid);
       updateIvrSession(callSid, { step: "ESPERANDO_FRANJA", especialidad: esp, especialidadConfirmada: true });
 
       if (esTeclado) {
@@ -546,15 +657,21 @@ async function resolverOpcionesFranja(
       };
     }
 
-    updateIvrSession(callSid, { step: "COMPLETADO", status: "completed" });
-    return {
-      replyText: `Lo lamento ${res.pacienteNombre || ""}, ya no quedan horas disponibles para hoy en ${res.especialidadNombre}. Intente mañana o acérquese a ventanilla SOME.`,
-      shouldHangup: true,
-      engineUsed,
-      step: "COMPLETADO",
-    };
+    updateIvrSession(callSid, {
+      especialidadConfirmada: false,
+      horaSolicitada: undefined,
+      franjaSeleccionada: undefined,
+    });
+    return registrarErrorIvrYResponder(
+      callSid,
+      `Lo lamento ${formatVocativo(res.pacienteNombre, res.esAdultoMayor) || ""}, no nos quedan horas disponibles para hoy en ${res.especialidadNombre}. ${promptMenuEspecialidad("", esTeclado)}`,
+      "ESPERANDO_ESPECIALIDAD",
+      "menu",
+      { engineUsed }
+    );
   }
 
+  resetErroresIvr(callSid);
   updateIvrSession(callSid, {
     step: "ELIGIENDO_HORA_FRANJA",
     rut: res.rut,
@@ -622,18 +739,13 @@ async function manejarSolicitudCancelacionVoz(
   esp?: Especialidad
 ): Promise<VoiceAgentResult> {
   const session = getOrCreateIvrSession(callSid);
+  const esTeclado = esModoTeclado(session);
   const res = await cancelarCitaActivaPorVoz(rutInput, esp, getSmsContext(session));
   const vocativo = formatVocativo(res.pacienteNombre, res.esAdultoMayor);
 
   if (res.status === "NO_INSCRITO") {
-    updateIvrSession(callSid, { step: "COMPLETADO", estadoCita: "NO_INSCRITO", intentCancelacion: false });
-    return {
-      replyText: `El RUT ${res.rut} no se encuentra inscrito en nuestro centro de salud. Para consultar sus atenciones debe acercarse a ventanilla SOME con su cédula.`,
-      shouldHangup: true,
-      engineUsed: "local_fallback",
-      step: "COMPLETADO",
-      reservaData: res,
-    };
+    updateIvrSession(callSid, { intentCancelacion: true });
+    return responderNoInscritoRescatable(callSid, res, esTeclado, "local_fallback");
   }
 
   if (res.status === "CANCELADO") {
@@ -642,6 +754,7 @@ async function manejarSolicitudCancelacionVoz(
       estadoCita: "CANCELADO",
       status: "completed",
       intentCancelacion: false,
+      erroresConsecutivos: 0,
       codigoReserva: res.codigoReserva,
       pacienteNombre: res.pacienteNombre,
     });
@@ -655,6 +768,22 @@ async function manejarSolicitudCancelacionVoz(
   }
 
   if (res.status === "CANCELACION_EXPIRADA") {
+    if (session.citaExistenteId) {
+      resetErroresIvr(callSid);
+      updateIvrSession(callSid, { step: "CONFIRMANDO_REAGENDAMIENTO", intentCancelacion: false });
+      const msg = esTeclado
+        ? `Lo lamento ${vocativo}, no es posible anular la cita de las ${res.horaExistente} porque faltan menos de 30 minutos para la atención. Presione 1 para reagendar en otro horario o presione 3 para mantenerla.`
+        : `Lo lamento ${vocativo}, no es posible anular la cita de las ${res.horaExistente} porque faltan menos de 30 minutos para la atención. ¿Desea reagendar en otro horario o prefiere mantenerla?`;
+      return {
+        replyText: msg,
+        shouldHangup: false,
+        engineUsed: "local_fallback",
+        expectedInput: "confirmation",
+        step: "CONFIRMANDO_REAGENDAMIENTO",
+        reservaData: res,
+      };
+    }
+
     updateIvrSession(callSid, { step: "COMPLETADO", intentCancelacion: false, status: "completed" });
     return {
       replyText: `Lo lamento ${vocativo}, no es posible anular la cita de las ${res.horaExistente} porque faltan menos de 30 minutos para la atención. Por favor comuníquese con ventanilla SOME.`,
@@ -730,16 +859,258 @@ function seleccionarBloqueAlternativo(
   return undefined;
 }
 
+async function ejecutarReagendamientoYResponder(
+  callSid: string,
+  session: IvrCallSession,
+  bloqueNuevoId: string
+): Promise<VoiceAgentResult> {
+  const rut = session.rut || "21758467-1";
+  const esTeclado = esModoTeclado(session);
+  const res = await reagendarCancelandoAnteriorPorVoz(
+    session.citaExistenteId!,
+    bloqueNuevoId,
+    rut,
+    getSmsContext(session)
+  );
+  limpiarSugerenciasSession(callSid, res.codigoReserva);
+
+  const voc = formatVocativo(res.pacienteNombre, res.esAdultoMayor);
+  const boxTxt = res.boxNumero ? ` en ${res.boxNumero}` : "";
+  const extra = esTeclado
+    ? " Presione 9 si desea repetir su código, 0 para otra gestión, o puede colgar. ¡Que tenga un buen día!"
+    : " ¡Que tenga un excelente día!";
+  return {
+    replyText: `Perfecto ${voc}, anulamos su hora anterior de las ${res.horaExistente} y reagendamos su cita para las ${res.horaConfirmada} en ${res.especialidadNombre}${boxTxt}, con código ${res.codigoReserva}. Le enviaremos un mensaje de texto con su ticket de atención.${extra}`,
+    shouldHangup: !esTeclado,
+    engineUsed: "fast_confirmation",
+    expectedInput: "confirmation",
+    step: "COMPLETADO",
+    reservaData: res,
+  };
+}
+
+async function resolverEleccionReagendamientoPorVoz(
+  callSid: string,
+  session: IvrCallSession,
+  userSpeech: string
+): Promise<VoiceAgentResult | null> {
+  if (session.step !== "ELIGIENDO_HORA_REAGENDAMIENTO" || !session.opcionesReagendar?.length) {
+    return null;
+  }
+
+  const raw = normalizarPlano(userSpeech);
+  if (/\b(volver|atras|ninguna|cancelar proceso)\b/i.test(raw)) {
+    updateIvrSession(callSid, { step: "CONFIRMANDO_REAGENDAMIENTO" });
+    const voc = formatVocativo(session.pacienteNombre, session.esAdultoMayor);
+    const espNombre = nombreEspecialidadLegible(session.especialidad || Especialidad.MEDICINA_GENERAL);
+    return {
+      replyText: `Entendido ${voc}. Sobre su cita actual de las ${session.horaExistente} en ${espNombre}, ¿desea reagendar en otro horario, cancelar su hora actual, o mantenerla?`,
+      shouldHangup: false,
+      engineUsed: "fast_confirmation",
+      expectedInput: "confirmation",
+      step: "CONFIRMANDO_REAGENDAMIENTO",
+    };
+  }
+
+  const horaDicha = normalizarHora(userSpeech, session.rut);
+  let elegido = horaDicha ? session.opcionesReagendar.find((o) => o.hora === horaDicha) : undefined;
+
+  if (!elegido) {
+    if (/\b(primera|primero|la 1|opcion 1|uno)\b/i.test(raw)) {
+      elegido = session.opcionesReagendar[0];
+    } else if (/\b(segunda|segundo|la 2|opcion 2|dos)\b/i.test(raw)) {
+      elegido = session.opcionesReagendar[1];
+    } else if (/\b(tercera|tercero|la 3|opcion 3|tres)\b/i.test(raw)) {
+      elegido = session.opcionesReagendar[2];
+    } else if (/\b(cuarta|cuarto|la 4|opcion 4|cuatro)\b/i.test(raw)) {
+      elegido = session.opcionesReagendar[3];
+    }
+  }
+
+  if (!elegido) return null;
+
+  try {
+    return await ejecutarReagendamientoYResponder(callSid, session, elegido.bloqueId);
+  } catch {
+    return {
+      replyText: "Lo siento, esa hora acaba de ser ocupada. Por favor indíqueme otra de las opciones disponibles.",
+      shouldHangup: false,
+      engineUsed: "local_fallback",
+      expectedInput: "menu",
+      step: "ELIGIENDO_HORA_REAGENDAMIENTO",
+    };
+  }
+}
+
+async function responderDisponibilidadFranjaPorVoz(
+  callSid: string,
+  session: IvrCallSession,
+  userSpeech: string
+): Promise<VoiceAgentResult> {
+  const espDetectada = detectarEspecialidad(userSpeech);
+  const esp = espDetectada || session.especialidad || Especialidad.MEDICINA_GENERAL;
+  const espNombre = nombreEspecialidadLegible(esp);
+  const franja = detectarFranja(userSpeech);
+
+  if (!franja) {
+    updateIvrSession(callSid, {
+      step: "ESPERANDO_FRANJA",
+      especialidad: esp,
+      especialidadConfirmada: Boolean(espDetectada || session.especialidadConfirmada),
+    });
+    return {
+      replyText: `Con gusto. ¿Para qué horario prefiere consultar disponibilidad en ${espNombre}: mañana temprano, media mañana o en la tarde?`,
+      shouldHangup: false,
+      engineUsed: "fast_confirmation",
+      expectedInput: "menu",
+      step: "ESPERANDO_FRANJA",
+    };
+  }
+
+  const disp = await consultarDisponibilidadPorFranja(
+    esp,
+    franja,
+    session.esAdultoMayor ?? true
+  );
+
+  if (disp.opciones.length > 0) {
+    updateIvrSession(callSid, {
+      step: "ELIGIENDO_HORA_FRANJA",
+      especialidad: disp.especialidad,
+      especialidadConfirmada: true,
+      franjaSeleccionada: franja,
+      opcionesFranja: disp.opciones,
+    });
+    const horasVoz = disp.opciones.map((o) => `a las ${o.hora}`);
+    const listaVoz =
+      horasVoz.length === 1
+        ? horasVoz[0]
+        : `${horasVoz.slice(0, -1).join(", ")} o ${horasVoz[horasVoz.length - 1]}`;
+    return {
+      replyText: `Para ${disp.franjaNombre} en ${disp.especialidadNombre} tenemos horas disponibles ${listaVoz}. ¿Cuál de estas horas prefiere agendar, o desea consultar otro horario?`,
+      shouldHangup: false,
+      engineUsed: "fast_confirmation",
+      expectedInput: "menu",
+      step: "ELIGIENDO_HORA_FRANJA",
+    };
+  }
+
+  if (disp.otrasFranjasDisponibles.length > 0) {
+    updateIvrSession(callSid, {
+      step: "ESPERANDO_FRANJA",
+      especialidad: disp.especialidad,
+      especialidadConfirmada: true,
+    });
+    const etiquetaVoz = (f: IvrFranja) =>
+      f === "MANANA" ? "mañana temprano" : f === "MEDIA_MANANA" ? "media mañana" : "la tarde";
+    const altTxt = disp.otrasFranjasDisponibles.map(etiquetaVoz).join(", o ");
+    return {
+      replyText: `No quedan horas disponibles en ${disp.franjaNombre} para ${disp.especialidadNombre}, pero tenemos disponibilidad en ${altTxt}. ¿Cuál horario prefiere consultar?`,
+      shouldHangup: false,
+      engineUsed: "fast_confirmation",
+      expectedInput: "menu",
+      step: "ESPERANDO_FRANJA",
+    };
+  }
+
+  updateIvrSession(callSid, {
+    step: "ESPERANDO_ESPECIALIDAD",
+    especialidadConfirmada: false,
+  });
+  return {
+    replyText: `No quedan horas disponibles hoy en ${disp.especialidadNombre}. ${promptMenuEspecialidad("", false)}`,
+    shouldHangup: false,
+    engineUsed: "local_fallback",
+    expectedInput: "menu",
+    step: "ESPERANDO_ESPECIALIDAD",
+  };
+}
+
 async function resolverPendienteReagendamiento(
   callSid: string,
   session: IvrCallSession,
   userSpeech: string
 ): Promise<VoiceAgentResult | null> {
-  if (!session.citaExistenteId || !session.bloqueReagendarId) return null;
+  if (session.step !== "CONFIRMANDO_REAGENDAMIENTO" || !session.citaExistenteId) return null;
 
   const vocativo = formatVocativo(session.pacienteNombre, session.esAdultoMayor);
+  const esTeclado = esModoTeclado(session);
+  const raw = normalizarPlano(userSpeech);
+  const horaDicha = normalizarHora(userSpeech, session.rut, {
+    excluirHora: session.horaExistente,
+  });
 
-  if (esRechazo(userSpeech)) {
+  const niegaReagendar =
+    /\b(no\s+(quiero|deseo|voy a|necesito)|prefiero\s+no|mejor\s+no)\s+(reagend\w*|cambi\w*|mover\w*)\b/i.test(
+      raw
+    );
+  const mencionaReagendar =
+    !niegaReagendar &&
+    (/\b(reagend\w*|cambi\w*|mover\w*|otra hora|otro horario|nueva hora|nuevo horario)\b/i.test(raw) ||
+      Boolean(session.horaReagendar && horaDicha === session.horaReagendar) ||
+      Boolean(horaDicha && session.opcionesReagendar?.some((o) => o.hora === horaDicha)));
+  const mencionaMantener = /\b(manten\w*|dej\w*\s+asi|quedar\w*\s+con|conservar\w*)\b/i.test(raw);
+
+  // 1. Si pide explícitamente reagendar/cambiar o menciona una hora nueva
+  if (mencionaReagendar) {
+    if (horaDicha && horaDicha !== session.horaExistente) {
+      const opt = session.opcionesReagendar?.find((o) => o.hora === horaDicha);
+      if (opt) {
+        return ejecutarReagendamientoYResponder(callSid, session, opt.bloqueId);
+      }
+      if (horaDicha === session.horaReagendar && session.bloqueReagendarId) {
+        return ejecutarReagendamientoYResponder(callSid, session, session.bloqueReagendarId);
+      }
+      // Si el paciente pidió una hora distinta a la precalculada (p.ej. "agendar la de la una" = 13:00), buscar esa hora exacta ahora
+      const esp = session.especialidad || Especialidad.MEDICINA_GENERAL;
+      const dyn = await verificarOAgendarPorVoz(
+        session.rut || "21758467-1",
+        horaDicha,
+        esp,
+        getSmsContext(session)
+      );
+      if (dyn.status === "CITA_DUPLICADA" && dyn.bloqueReagendarId && dyn.horaReagendar === horaDicha) {
+        return ejecutarReagendamientoYResponder(callSid, session, dyn.bloqueReagendarId);
+      }
+      if (dyn.bloqueReagendarId && dyn.horaReagendar) {
+        updateIvrSession(callSid, {
+          bloqueReagendarId: dyn.bloqueReagendarId,
+          horaReagendar: dyn.horaReagendar,
+          horaSolicitada: horaDicha,
+          opcionesReagendar: dyn.opcionesReagendar,
+        });
+        return {
+          replyText: `La hora de las ${horaDicha} no se encuentra disponible, pero tengo libre a las ${dyn.horaReagendar}. ¿Desea reagendar para las ${dyn.horaReagendar}, cancelar su hora actual, o prefiere mantenerla?`,
+          shouldHangup: false,
+          engineUsed: "fast_confirmation",
+          expectedInput: "confirmation",
+          step: "CONFIRMANDO_REAGENDAMIENTO",
+        };
+      }
+    }
+    if (!session.horaSolicitada && session.opcionesReagendar?.length) {
+      updateIvrSession(callSid, { step: "ELIGIENDO_HORA_REAGENDAMIENTO" });
+      return {
+        replyText: construirMenuOpcionesReagendamiento(session.opcionesReagendar, esTeclado),
+        shouldHangup: false,
+        engineUsed: "fast_confirmation",
+        expectedInput: "menu",
+        step: "ELIGIENDO_HORA_REAGENDAMIENTO",
+      };
+    }
+    if (session.bloqueReagendarId) {
+      return ejecutarReagendamientoYResponder(callSid, session, session.bloqueReagendarId);
+    }
+  }
+
+  // 2. Si pide solo cancelar/anular sin reagendar (p.ej. "No, prefiero cancelarla")
+  if (esIntencionCancelacion(userSpeech)) {
+    const rut = session.rut || "21758467-1";
+    return manejarSolicitudCancelacionVoz(callSid, rut, session.especialidad);
+  }
+
+  // 3. Si pide mantener o rechaza explícitamente sin pedir otra acción ("mantener", "no gracias", "no quiero reagendar")
+  if (mencionaMantener || esRechazo(userSpeech)) {
     const horaActual = session.horaExistente;
     const codigoActual = session.citaExistenteCodigo;
     updateIvrSession(callSid, {
@@ -751,47 +1122,36 @@ async function resolverPendienteReagendamiento(
       citaExistenteCodigo: undefined,
       bloqueReagendarId: undefined,
       horaReagendar: undefined,
+      opcionesReagendar: undefined,
     });
     return {
-      replyText: `Entendido ${vocativo}, mantenemos entonces su cita actual de las ${horaActual} (código ${codigoActual}). ¡Que tenga un excelente día!`,
+      replyText: `Entendido ${vocativo}, mantenemos entonces su cita actual de las ${horaActual}, código ${codigoActual}. ¡Que tenga un excelente día!`,
       shouldHangup: true,
       engineUsed: "fast_confirmation",
       step: "COMPLETADO",
     };
   }
 
-  const raw = normalizarPlano(userSpeech);
-  const quiereReagendar =
+  // 4. Confirmación afirmativa genérica ("sí", "bueno", "dale", "anular la anterior")
+  const quiereConfirmarReagendamiento =
     esAceptacionOConfirmacion(userSpeech) ||
-    /\b(anula|anular|cancela|cancelar|reagenda|reagendar|cambia|cambiar|nueva)\b/i.test(raw) ||
-    (session.horaReagendar && normalizarHora(userSpeech, session.rut) === session.horaReagendar);
+    /\b(anul\w*|cancel\w*|nueva)\b/i.test(raw);
 
-  if (!quiereReagendar) return null;
+  if (!quiereConfirmarReagendamiento) return null;
 
-  const rut = session.rut || "21758467-1";
-  const esTeclado = esModoTeclado(session);
-  const res = await reagendarCancelandoAnteriorPorVoz(
-    session.citaExistenteId,
-    session.bloqueReagendarId,
-    rut,
-    getSmsContext(session)
-  );
-  limpiarSugerenciasSession(callSid, res.codigoReserva);
+  if (!session.horaSolicitada && session.opcionesReagendar?.length) {
+    updateIvrSession(callSid, { step: "ELIGIENDO_HORA_REAGENDAMIENTO" });
+    return {
+      replyText: construirMenuOpcionesReagendamiento(session.opcionesReagendar, esTeclado),
+      shouldHangup: false,
+      engineUsed: "fast_confirmation",
+      expectedInput: "menu",
+      step: "ELIGIENDO_HORA_REAGENDAMIENTO",
+    };
+  }
 
-  const voc = formatVocativo(res.pacienteNombre, res.esAdultoMayor);
-  const deletreo = res.codigoReserva ? `, es decir, ${deletrearCodigoReserva(res.codigoReserva)}` : "";
-  const boxTxt = res.boxNumero ? ` en ${res.boxNumero}` : "";
-  const extra = esTeclado
-    ? " Presione 9 si desea repetir su código, o puede colgar. ¡Que tenga un buen día!"
-    : " ¡Que tenga un excelente día!";
-  return {
-    replyText: `Perfecto ${voc}, anulamos su hora anterior de las ${res.horaExistente} y reagendamos su cita para las ${res.horaConfirmada} en ${res.especialidadNombre}${boxTxt}, con código ${res.codigoReserva}${deletreo}. Le enviaremos un mensaje de texto con su ticket de atención.${extra}`,
-    shouldHangup: !esTeclado,
-    engineUsed: "fast_confirmation",
-    expectedInput: "confirmation",
-    step: "COMPLETADO",
-    reservaData: res,
-  };
+  if (!session.bloqueReagendarId) return null;
+  return ejecutarReagendamientoYResponder(callSid, session, session.bloqueReagendarId);
 }
 
 async function resolverEleccionFranjaPorVoz(
@@ -831,13 +1191,54 @@ async function resolverEleccionFranjaPorVoz(
     }
   }
 
-  if (!elegido) return null;
+  if (!elegido) {
+    const otraFranja = detectarFranja(userSpeech);
+    if (otraFranja) {
+      return responderDisponibilidadFranjaPorVoz(callSid, session, userSpeech);
+    }
+    return null;
+  }
+
+  // Si consultó disponibilidad antes de dar su RUT, guardar hora elegida y pedir RUT
+  if (!session.rut) {
+    const esp = session.especialidad || Especialidad.MEDICINA_GENERAL;
+    updateIvrSession(callSid, {
+      step: "ESPERANDO_RUT",
+      horaSolicitada: elegido.hora,
+      opcionesFranja: undefined,
+      franjaSeleccionada: undefined,
+      especialidad: esp,
+      especialidadConfirmada: true,
+    });
+    return {
+      replyText: `Perfecto, para las ${elegido.hora} en ${nombreEspecialidadLegible(esp)}. Por favor dígame su RUT completo con su dígito verificador para confirmar su cita.`,
+      shouldHangup: false,
+      engineUsed: "fast_confirmation",
+      expectedInput: "rut",
+      step: "ESPERANDO_RUT",
+    };
+  }
+
+  if (session.citaExistenteId) {
+    try {
+      return await ejecutarReagendamientoYResponder(callSid, session, elegido.bloqueId);
+    } catch {
+      return {
+        replyText:
+          "Lo siento, esa hora acaba de ser tomada. Por favor dígame otra de las horas disponibles o si prefiere revisar otro horario.",
+        shouldHangup: false,
+        engineUsed: "local_fallback",
+        expectedInput: "menu",
+        step: "ELIGIENDO_HORA_FRANJA",
+      };
+    }
+  }
 
   try {
     return await confirmarBloqueYResponder(
       callSid,
       elegido.bloqueId,
-      session.rut || "21758467-1",
+      session.rut,
       "fast_confirmation"
     );
   } catch {
@@ -881,16 +1282,10 @@ async function procesarRutValidoDtmf(
   const verif = await verificarOAgendarPorVoz(rut, undefined, espTarget, getSmsContext(session));
 
   if (verif.status === "NO_INSCRITO") {
-    updateIvrSession(callSid, { step: "COMPLETADO", estadoCita: "NO_INSCRITO", status: "completed" });
-    return {
-      replyText: `El RUT ${verif.rut} no se encuentra inscrito en nuestro centro de salud. Debe acercarse presencialmente a la ventanilla SOME del CESFAM con su cédula de identidad.`,
-      shouldHangup: true,
-      engineUsed: "local_fallback",
-      step: "COMPLETADO",
-      reservaData: verif,
-    };
+    return responderNoInscritoRescatable(callSid, verif, true, "local_fallback");
   }
 
+  resetErroresIvr(callSid);
   updateIvrSession(callSid, {
     pacienteNombre: verif.pacienteNombre,
     esAdultoMayor: verif.esAdultoMayor,
@@ -901,10 +1296,10 @@ async function procesarRutValidoDtmf(
       guardarPendienteReagendamientoSession(callSid, verif);
       return {
         replyText: construirMensajeCitaDuplicada(verif, true),
-        shouldHangup: !verif.bloqueReagendarId,
+        shouldHangup: false,
         engineUsed: "local_fallback",
-        expectedInput: verif.bloqueReagendarId ? "confirmation" : undefined,
-        step: verif.bloqueReagendarId ? "CONFIRMANDO_REAGENDAMIENTO" : "COMPLETADO",
+        expectedInput: "confirmation",
+        step: "CONFIRMANDO_REAGENDAMIENTO",
         reservaData: verif,
       };
     }
@@ -962,8 +1357,8 @@ async function procesarConTecladoDtmf(
     };
   }
 
-  // Tecla 9 universal: repetir el último mensaje del asistente
-  if (cleanDigits === "9") {
+  // Tecla 9 universal (o * fuera de RUT): repetir el último mensaje del asistente sin sumar error
+  if (cleanDigits === "9" || (cleanDigits === "*" && step !== "ESPERANDO_RUT")) {
     return {
       replyText: session.ultimoMensajeBot || BIENVENIDA_IVR,
       shouldHangup: false,
@@ -973,25 +1368,106 @@ async function procesarConTecladoDtmf(
     };
   }
 
+  // Tecla 0 universal: retroceder un nivel o volver al menú principal
+  if (cleanDigits === "0") {
+    resetErroresIvr(callSid);
+    if (step === "ELIGIENDO_HORA_REAGENDAMIENTO") {
+      updateIvrSession(callSid, { step: "CONFIRMANDO_REAGENDAMIENTO" });
+      const voc = formatVocativo(session.pacienteNombre, session.esAdultoMayor);
+      const espNombre = nombreEspecialidadLegible(
+        session.especialidad || Especialidad.MEDICINA_GENERAL
+      );
+      return {
+        replyText: `Hola ${voc}, sobre su cita de las ${session.horaExistente} en ${espNombre}: presione 1 para reagendar en otro horario, presione 2 para cancelar su hora actual, o presione 3 para mantenerla.`,
+        shouldHangup: false,
+        engineUsed: "fast_confirmation",
+        expectedInput: "confirmation",
+        step: "CONFIRMANDO_REAGENDAMIENTO",
+      };
+    }
+
+    if (step === "ELIGIENDO_HORA_FRANJA") {
+      updateIvrSession(callSid, { step: "ESPERANDO_FRANJA", opcionesFranja: undefined });
+      return {
+        replyText: promptMenuFranjas(
+          nombreEspecialidadLegible(session.especialidad || Especialidad.MEDICINA_GENERAL),
+          true
+        ),
+        shouldHangup: false,
+        engineUsed: "fast_confirmation",
+        expectedInput: "menu",
+        step: "ESPERANDO_FRANJA",
+      };
+    }
+
+    if (step === "ESPERANDO_FRANJA" && session.rut) {
+      updateIvrSession(callSid, {
+        step: "ESPERANDO_ESPECIALIDAD",
+        especialidadConfirmada: false,
+        franjaSeleccionada: undefined,
+      });
+      return {
+        replyText: promptMenuEspecialidad("", true),
+        shouldHangup: false,
+        engineUsed: "fast_confirmation",
+        expectedInput: "menu",
+        step: "ESPERANDO_ESPECIALIDAD",
+      };
+    }
+
+    updateIvrSession(callSid, {
+      step: "INICIO",
+      status: "in-progress",
+      intentCancelacion: false,
+      rut: undefined,
+      rutParcial: undefined,
+      horaSolicitada: undefined,
+      especialidadConfirmada: false,
+      especialidad: undefined,
+      franjaSeleccionada: undefined,
+      opcionesFranja: undefined,
+      citaExistenteId: undefined,
+      horaExistente: undefined,
+      citaExistenteCodigo: undefined,
+      bloqueReagendarId: undefined,
+      horaReagendar: undefined,
+      opcionesReagendar: undefined,
+      bloqueSugeridoId: undefined,
+      horaSugerida: undefined,
+      bloqueSugeridoAntesId: undefined,
+      horaSugeridaAntes: undefined,
+      bloqueSugeridoDespuesId: undefined,
+      horaSugeridaDespues: undefined,
+      estadoCita: undefined,
+      erroresConsecutivos: 0,
+    });
+    return {
+      replyText:
+        "Volvemos al menú principal. Presione 1 para pedir una hora médica o 2 para anular una cita.",
+      shouldHangup: false,
+      engineUsed: "fast_confirmation",
+      expectedInput: "open",
+      step: "INICIO",
+    };
+  }
+
   // Si digitó un RUT completo (7 a 9 dígitos) en INICIO o ESPERANDO_RUT
   if (cleanDigits.length >= 7 && (step === "INICIO" || step === "ESPERANDO_RUT")) {
     const rutValidado = convertirDigitosDtmfARut(cleanDigits);
     if (!rutValidado) {
-      updateIvrSession(callSid, { step: "ESPERANDO_RUT" });
-      return {
-        replyText:
-          "No logré validar ese RUT chileno. Por favor marque todos los dígitos incluyendo el dígito verificador y luego numeral, usando asterisco si termina en ka.",
-        shouldHangup: false,
-        engineUsed: "local_fallback",
-        expectedInput: "rut",
-        step: "ESPERANDO_RUT",
-      };
+      return registrarErrorIvrYResponder(
+        callSid,
+        "No logré validar ese RUT chileno. Por favor marque todos los dígitos incluyendo el dígito verificador y luego numeral, usando asterisco si termina en ka.",
+        "ESPERANDO_RUT",
+        "rut"
+      );
     }
     return procesarRutValidoDtmf(callSid, rutValidado);
   }
 
   if (step === "INICIO") {
     if (cleanDigits === "1") {
+      resetErroresIvr(callSid);
       updateIvrSession(callSid, { step: "ESPERANDO_RUT", intentCancelacion: false });
       return {
         replyText:
@@ -1003,6 +1479,7 @@ async function procesarConTecladoDtmf(
       };
     }
     if (cleanDigits === "2") {
+      resetErroresIvr(callSid);
       updateIvrSession(callSid, { step: "ESPERANDO_RUT", intentCancelacion: true });
       return {
         replyText:
@@ -1013,25 +1490,21 @@ async function procesarConTecladoDtmf(
         step: "ESPERANDO_RUT",
       };
     }
-    return {
-      replyText:
-        "Opción no válida. Presione 1 para pedir una hora, 2 para anular una cita, o 9 para repetir.",
-      shouldHangup: false,
-      engineUsed: "local_fallback",
-      expectedInput: "open",
-      step: "INICIO",
-    };
+    return registrarErrorIvrYResponder(
+      callSid,
+      "Opción no válida. Presione 1 para pedir una hora, 2 para anular una cita, o 9 para repetir.",
+      "INICIO",
+      "open"
+    );
   }
 
   if (step === "ESPERANDO_RUT") {
-    return {
-      replyText:
-        "Faltaron dígitos para completar su RUT. Por favor marque su RUT completo con dígito verificador y luego numeral.",
-      shouldHangup: false,
-      engineUsed: "local_fallback",
-      expectedInput: "rut",
-      step: "ESPERANDO_RUT",
-    };
+    return registrarErrorIvrYResponder(
+      callSid,
+      "Faltaron dígitos para completar su RUT. Por favor marque su RUT completo con dígito verificador y luego numeral.",
+      "ESPERANDO_RUT",
+      "rut"
+    );
   }
 
   if (step === "ESPERANDO_ESPECIALIDAD") {
@@ -1042,15 +1515,15 @@ async function procesarConTecladoDtmf(
     };
     const esp = mapEsp[cleanDigits];
     if (!esp) {
-      return {
-        replyText: promptMenuEspecialidad("", true),
-        shouldHangup: false,
-        engineUsed: "local_fallback",
-        expectedInput: "menu",
-        step: "ESPERANDO_ESPECIALIDAD",
-      };
+      return registrarErrorIvrYResponder(
+        callSid,
+        `Opción no válida. ${promptMenuEspecialidad("", true)}`,
+        "ESPERANDO_ESPECIALIDAD",
+        "menu"
+      );
     }
 
+    resetErroresIvr(callSid);
     updateIvrSession(callSid, { especialidad: esp, especialidadConfirmada: true });
     const rut = session.rut || "21758467-1";
 
@@ -1069,10 +1542,10 @@ async function procesarConTecladoDtmf(
       guardarPendienteReagendamientoSession(callSid, dupCheck);
       return {
         replyText: construirMensajeCitaDuplicada(dupCheck, true),
-        shouldHangup: !dupCheck.bloqueReagendarId,
+        shouldHangup: false,
         engineUsed: "local_fallback",
-        expectedInput: dupCheck.bloqueReagendarId ? "confirmation" : undefined,
-        step: dupCheck.bloqueReagendarId ? "CONFIRMANDO_REAGENDAMIENTO" : "COMPLETADO",
+        expectedInput: "confirmation",
+        step: "CONFIRMANDO_REAGENDAMIENTO",
         reservaData: dupCheck,
       };
     }
@@ -1100,15 +1573,14 @@ async function procesarConTecladoDtmf(
     };
     const franja = mapFranja[cleanDigits];
     if (!franja) {
-      return {
-        replyText:
-          "Opción no válida. Presione 1 para mañana temprano, 2 para media mañana, 3 para la tarde, o 4 para la primera hora disponible.",
-        shouldHangup: false,
-        engineUsed: "local_fallback",
-        expectedInput: "menu",
-        step: "ESPERANDO_FRANJA",
-      };
+      return registrarErrorIvrYResponder(
+        callSid,
+        "Opción no válida. Presione 1 para mañana temprano, 2 para media mañana, 3 para la tarde, o 4 para la primera hora disponible.",
+        "ESPERANDO_FRANJA",
+        "menu"
+      );
     }
+    resetErroresIvr(callSid);
     return resolverOpcionesFranja(
       callSid,
       session.rut || "21758467-1",
@@ -1119,36 +1591,22 @@ async function procesarConTecladoDtmf(
   }
 
   if (step === "ELIGIENDO_HORA_FRANJA") {
-    if (cleanDigits === "0") {
-      updateIvrSession(callSid, { step: "ESPERANDO_FRANJA", opcionesFranja: undefined });
-      return {
-        replyText: promptMenuFranjas(
-          nombreEspecialidadLegible(session.especialidad || Especialidad.MEDICINA_GENERAL),
-          true
-        ),
-        shouldHangup: false,
-        engineUsed: "fast_confirmation",
-        expectedInput: "menu",
-        step: "ESPERANDO_FRANJA",
-      };
-    }
-
     const idx = parseInt(cleanDigits, 10) - 1;
     const opciones = session.opcionesFranja || [];
     const opcion = !isNaN(idx) && idx >= 0 && idx < opciones.length ? opciones[idx] : undefined;
 
     if (!opcion) {
       const lista = opciones.map((o, i) => `presione ${i + 1} para las ${o.hora}`).join(", ");
-      return {
-        replyText: `Opción no válida. ${lista}, o presione 0 para elegir otra franja.`,
-        shouldHangup: false,
-        engineUsed: "local_fallback",
-        expectedInput: "menu",
-        step: "ELIGIENDO_HORA_FRANJA",
-      };
+      return registrarErrorIvrYResponder(
+        callSid,
+        `Opción no válida. ${lista}, o presione 0 para elegir otra franja.`,
+        "ELIGIENDO_HORA_FRANJA",
+        "menu"
+      );
     }
 
     try {
+      resetErroresIvr(callSid);
       return await confirmarBloqueYResponder(
         callSid,
         opcion.bloqueId,
@@ -1178,6 +1636,7 @@ async function procesarConTecladoDtmf(
       if (session.bloqueSugeridoDespuesId) {
         bloqueId = session.bloqueSugeridoDespuesId;
       } else {
+        resetErroresIvr(callSid);
         updateIvrSession(callSid, { step: "ESPERANDO_FRANJA", horaSolicitada: undefined });
         return {
           replyText: promptMenuFranjas(
@@ -1194,45 +1653,96 @@ async function procesarConTecladoDtmf(
 
     if (bloqueId) {
       try {
+        resetErroresIvr(callSid);
         return await confirmarBloqueYResponder(callSid, bloqueId, rut, "fast_confirmation");
       } catch {
+        updateIvrSession(callSid, { step: "ESPERANDO_FRANJA", horaSolicitada: undefined });
         return {
-          replyText: "El horario sugerido acaba de ocuparse. Por favor intente con otra hora.",
-          shouldHangup: true,
+          replyText:
+            "El horario sugerido acaba de ocuparse. Presione 1 para mañana temprano, 2 para media mañana, 3 para la tarde o 4 para primera disponible.",
+          shouldHangup: false,
           engineUsed: "local_fallback",
-          step: "COMPLETADO",
+          expectedInput: "menu",
+          step: "ESPERANDO_FRANJA",
         };
       }
     }
 
-    return {
-      replyText: session.ultimoMensajeBot || "Por favor presione 1 o 2 para continuar.",
-      shouldHangup: false,
-      engineUsed: "local_fallback",
-      expectedInput: "confirmation",
-      step: "CONFIRMANDO_SUGERENCIA",
-    };
+    return registrarErrorIvrYResponder(
+      callSid,
+      `Opción no válida. ${session.ultimoMensajeBot || "Por favor presione 1 o 2 para continuar."}`,
+      "CONFIRMANDO_SUGERENCIA",
+      "confirmation"
+    );
   }
 
   if (step === "CONFIRMANDO_REAGENDAMIENTO") {
     if (cleanDigits === "1") {
+      resetErroresIvr(callSid);
+      const opciones = session.opcionesReagendar || [];
+      if (!session.horaSolicitada && opciones.length > 0) {
+        updateIvrSession(callSid, { step: "ELIGIENDO_HORA_REAGENDAMIENTO" });
+        return {
+          replyText: construirMenuOpcionesReagendamiento(opciones, true),
+          shouldHangup: false,
+          engineUsed: "fast_confirmation",
+          expectedInput: "menu",
+          step: "ELIGIENDO_HORA_REAGENDAMIENTO",
+        };
+      }
       const res = await resolverPendienteReagendamiento(callSid, session, "sí");
       if (res) return res;
     }
     if (cleanDigits === "2") {
-      const res = await resolverPendienteReagendamiento(callSid, session, "no");
+      resetErroresIvr(callSid);
+      return manejarSolicitudCancelacionVoz(
+        callSid,
+        session.rut || "21758467-1",
+        session.especialidad
+      );
+    }
+    if (cleanDigits === "3") {
+      resetErroresIvr(callSid);
+      const res = await resolverPendienteReagendamiento(callSid, session, "mantener");
       if (res) return res;
     }
-    return {
-      replyText: "Por favor presione 1 para anular y reagendar, o 2 para mantener su hora actual.",
-      shouldHangup: false,
-      engineUsed: "local_fallback",
-      expectedInput: "confirmation",
-      step: "CONFIRMANDO_REAGENDAMIENTO",
-    };
+    return registrarErrorIvrYResponder(
+      callSid,
+      "Opción no válida. Presione 1 para reagendar en otro horario, presione 2 para cancelar su hora actual, o presione 3 para mantenerla.",
+      "CONFIRMANDO_REAGENDAMIENTO",
+      "confirmation"
+    );
   }
 
-  // COMPLETADO con cualquier tecla distinta de 9 -> despedida amable
+  if (step === "ELIGIENDO_HORA_REAGENDAMIENTO") {
+    const opciones = session.opcionesReagendar || [];
+    const idx = parseInt(cleanDigits, 10) - 1;
+    const opcion = !isNaN(idx) && idx >= 0 && idx < opciones.length ? opciones[idx] : undefined;
+    if (!opcion) {
+      return registrarErrorIvrYResponder(
+        callSid,
+        `Opción no válida. ${construirMenuOpcionesReagendamiento(opciones, true)}`,
+        "ELIGIENDO_HORA_REAGENDAMIENTO",
+        "menu"
+      );
+    }
+
+    try {
+      resetErroresIvr(callSid);
+      return await ejecutarReagendamientoYResponder(callSid, session, opcion.bloqueId);
+    } catch {
+      return {
+        replyText:
+          "Ese horario acaba de ser tomado. Por favor elija otra de las opciones disponibles o presione 0 para volver.",
+        shouldHangup: false,
+        engineUsed: "local_fallback",
+        expectedInput: "menu",
+        step: "ELIGIENDO_HORA_REAGENDAMIENTO",
+      };
+    }
+  }
+
+  // COMPLETADO con cualquier tecla distinta de 9/0 -> despedida amable
   return {
     replyText: "Gracias por comunicarse con CESFAM MallaSalud. ¡Que tenga un excelente día!",
     shouldHangup: true,
@@ -1406,10 +1916,10 @@ ${session.especialidad ? `(Especialidad actual: ${session.especialidad})` : ""}
               guardarPendienteReagendamientoSession(callSid, verif);
               return {
                 replyText: construirMensajeCitaDuplicada(verif, false),
-                shouldHangup: !verif.bloqueReagendarId,
+                shouldHangup: false,
                 engineUsed: "gemini",
-                expectedInput: verif.bloqueReagendarId ? "confirmation" : undefined,
-                step: verif.bloqueReagendarId ? "CONFIRMANDO_REAGENDAMIENTO" : "COMPLETADO",
+                expectedInput: "confirmation",
+                step: "CONFIRMANDO_REAGENDAMIENTO",
                 reservaData: verif,
               };
             }
@@ -1503,7 +2013,7 @@ async function procesarConNluHibridoLocal(
     else if (/\b(tres|3|tercera|matrona|matroneria)\b/i.test(raw)) espDetectada = Especialidad.MATRONERIA;
   }
 
-  const contieneMarcadorHora = /:|(?:a|para)\s+las?|mañana|manana|tarde|media|cuarto|hora|\bam\b|\bpm\b/i.test(
+  const contieneMarcadorHora = /:|(?:a|para)\s+las?|(?:a|para)\s+la\s+(?:una|suna)|mañana|manana|tarde|media|cuarto|hora|\bam\b|\bpm\b/i.test(
     userSpeech
   );
   const horaDetectada =
@@ -1571,24 +2081,19 @@ async function procesarConNluHibridoLocal(
       getSmsContext(session)
     );
     if (resVerif.status === "NO_INSCRITO") {
-      updateIvrSession(callSid, { step: "COMPLETADO", estadoCita: "NO_INSCRITO", status: "completed" });
-      return {
-        replyText: `El RUT ${resVerif.rut} no se encuentra inscrito en el CESFAM. Debe acercarse presencialmente a la ventanilla SOME con su cédula de identidad para inscribirse.`,
-        shouldHangup: true,
-        engineUsed: "local_fallback",
-        step: "COMPLETADO",
-        reservaData: resVerif,
-      };
+      return responderNoInscritoRescatable(callSid, resVerif, false, "local_fallback");
     }
+
+    resetErroresIvr(callSid);
 
     if (resVerif.status === "CITA_DUPLICADA" && (espDetectada || session.especialidadConfirmada)) {
       guardarPendienteReagendamientoSession(callSid, resVerif);
       return {
         replyText: construirMensajeCitaDuplicada(resVerif, false),
-        shouldHangup: !resVerif.bloqueReagendarId,
+        shouldHangup: false,
         engineUsed: "local_fallback",
-        expectedInput: resVerif.bloqueReagendarId ? "confirmation" : undefined,
-        step: resVerif.bloqueReagendarId ? "CONFIRMANDO_REAGENDAMIENTO" : "COMPLETADO",
+        expectedInput: "confirmation",
+        step: "CONFIRMANDO_REAGENDAMIENTO",
         reservaData: resVerif,
       };
     }
@@ -1699,16 +2204,83 @@ export async function procesarTurnoIvr(
     }
   }
 
+  // 2.1b Rescate universal por voz: volver al menú principal o empezar de nuevo
+  if (
+    /\b(volver al menu|menu principal|empezar de nuevo|reiniciar)\b/i.test(
+      normalizarPlano(userSpeech)
+    )
+  ) {
+    updateIvrSession(callSid, {
+      step: "INICIO",
+      status: "in-progress",
+      intentCancelacion: false,
+      rut: undefined,
+      rutParcial: undefined,
+      horaSolicitada: undefined,
+      especialidadConfirmada: false,
+      especialidad: undefined,
+      franjaSeleccionada: undefined,
+      opcionesFranja: undefined,
+      citaExistenteId: undefined,
+      horaExistente: undefined,
+      citaExistenteCodigo: undefined,
+      bloqueReagendarId: undefined,
+      horaReagendar: undefined,
+      opcionesReagendar: undefined,
+      bloqueSugeridoId: undefined,
+      horaSugerida: undefined,
+      bloqueSugeridoAntesId: undefined,
+      horaSugeridaAntes: undefined,
+      bloqueSugeridoDespuesId: undefined,
+      horaSugeridaDespues: undefined,
+      estadoCita: undefined,
+      erroresConsecutivos: 0,
+    });
+    return finalizar({
+      replyText:
+        "Volvemos al menú principal. Puede decirme su RUT y la hora o especialidad médica que necesita.",
+      shouldHangup: false,
+      engineUsed: "fast_confirmation",
+      expectedInput: "open",
+      step: "INICIO",
+    });
+  }
+
+  // 2.1c Consulta interactiva de disponibilidad ("¿Qué horas tiene disponible?" -> franja -> horas reales)
+  if (
+    esConsultaDisponibilidad(userSpeech) ||
+    (session.step === "ESPERANDO_FRANJA" &&
+      (!session.rut || Boolean(session.citaExistenteId)) &&
+      Boolean(detectarFranja(userSpeech)))
+  ) {
+    const dispRes = await responderDisponibilidadFranjaPorVoz(callSid, session, userSpeech);
+    resetErroresIvr(callSid);
+    return finalizar(dispRes);
+  }
+
   // 2.2 Elección por voz dentro del menú de horas de una franja
   const franjaElegida = await resolverEleccionFranjaPorVoz(callSid, session, userSpeech);
   if (franjaElegida) {
+    resetErroresIvr(callSid);
     return finalizar(franjaElegida);
+  }
+
+  // 2.2b Elección por voz dentro del menú de 4 opciones de reagendamiento
+  const reagendamientoElegido = await resolverEleccionReagendamientoPorVoz(
+    callSid,
+    session,
+    userSpeech
+  );
+  if (reagendamientoElegido) {
+    resetErroresIvr(callSid);
+    return finalizar(reagendamientoElegido);
   }
 
   // 2.3 Resolución inmediata de reagendamiento tras cita duplicada (< 10ms)
   try {
     const reagendado = await resolverPendienteReagendamiento(callSid, session, userSpeech);
     if (reagendado) {
+      resetErroresIvr(callSid);
       return finalizar(reagendado);
     }
   } catch {
@@ -1720,6 +2292,7 @@ export async function procesarTurnoIvr(
   if (bloqueElegido) {
     const rut = session.rut || "21758467-1";
     try {
+      resetErroresIvr(callSid);
       const conf = await confirmarBloqueYResponder(callSid, bloqueElegido, rut, "fast_confirmation");
       return finalizar(conf);
     } catch {
@@ -1803,50 +2376,51 @@ export async function procesarTurnoIvr(
     // Continuar a guía contextual sin perder el estado previo
   }
 
-  // 5. Guía contextual sin reiniciar la sesión ni olvidar datos previos
+  // 5. Guía contextual sin reiniciar la sesión ni olvidar datos previos (tolera hasta 3 errores seguidos)
   if (session.step === "ESPERANDO_RUT" || session.horaSolicitada || session.franjaSeleccionada) {
-    updateIvrSession(callSid, { step: "ESPERANDO_RUT" });
-    return finalizar({
-      replyText:
+    return finalizar(
+      registrarErrorIvrYResponder(
+        callSid,
         "No logré captar bien su RUT. Por favor dígamelo pausadamente, dígito a dígito, incluyendo el dígito verificador.",
-      shouldHangup: false,
-      engineUsed: "local_fallback",
-      expectedInput: "rut",
-      step: "ESPERANDO_RUT",
-    });
+        "ESPERANDO_RUT",
+        "rut"
+      )
+    );
   }
 
   if (session.step === "ESPERANDO_ESPECIALIDAD" && session.rut) {
-    return finalizar({
-      replyText: promptMenuEspecialidad("", false),
-      shouldHangup: false,
-      engineUsed: "local_fallback",
-      expectedInput: "menu",
-      step: "ESPERANDO_ESPECIALIDAD",
-    });
+    return finalizar(
+      registrarErrorIvrYResponder(
+        callSid,
+        promptMenuEspecialidad("", false),
+        "ESPERANDO_ESPECIALIDAD",
+        "menu"
+      )
+    );
   }
 
   if (session.step === "ESPERANDO_FRANJA" && session.rut) {
-    return finalizar({
-      replyText: promptMenuFranjas(
-        nombreEspecialidadLegible(session.especialidad || Especialidad.MEDICINA_GENERAL),
-        false
-      ),
-      shouldHangup: false,
-      engineUsed: "local_fallback",
-      expectedInput: "menu",
-      step: "ESPERANDO_FRANJA",
-    });
+    return finalizar(
+      registrarErrorIvrYResponder(
+        callSid,
+        promptMenuFranjas(
+          nombreEspecialidadLegible(session.especialidad || Especialidad.MEDICINA_GENERAL),
+          false
+        ),
+        "ESPERANDO_FRANJA",
+        "menu"
+      )
+    );
   }
 
-  return finalizar({
-    replyText:
+  return finalizar(
+    registrarErrorIvrYResponder(
+      callSid,
       "Disculpe, no logré entenderle bien. Por favor dígame su RUT y la hora o especialidad médica que necesita.",
-    shouldHangup: false,
-    engineUsed: "local_fallback",
-    expectedInput: "open",
-    step: "INICIO",
-  });
+      "INICIO",
+      "open"
+    )
+  );
 }
 
 export async function procesarTurnoVoz(
