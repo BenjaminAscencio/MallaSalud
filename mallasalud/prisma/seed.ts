@@ -377,8 +377,18 @@ async function main() {
           new Date(b.hora_inicio).getTime() - ahora.getTime() >= 45 * 60 * 1000
       );
     if (!bloqueFuturo) {
-      const ini = new Date(ahora.getTime() + 90 * 60 * 1000);
-      const fin = new Date(ahora.getTime() + 110 * 60 * 1000);
+      const limiteNoche = new Date(
+        ahora.getFullYear(),
+        ahora.getMonth(),
+        ahora.getDate(),
+        23,
+        35,
+        0,
+        0
+      );
+      const iniMs = Math.min(ahora.getTime() + 90 * 60 * 1000, limiteNoche.getTime());
+      const ini = new Date(iniMs);
+      const fin = new Date(iniMs + 20 * 60 * 1000);
       bloqueFuturo = await prisma.bloqueHorario.create({
         data: {
           agenda_id: agendaCarlosHoyId,

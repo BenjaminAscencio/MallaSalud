@@ -7,6 +7,7 @@ services:
       - path: .env
         required: false
     environment:
+      TZ: America/Santiago
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-mallasalud_password}
       POSTGRES_DB: ${DB_NAME:-mallasalud_db}
@@ -35,6 +36,7 @@ services:
     ports:
       - "${PORT:-3100}:3000"
     environment:
+      TZ: America/Santiago
       DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-mallasalud_password}@postgres:5432/${DB_NAME:-mallasalud_db}?schema=public
       NODE_ENV: development
       PORT: 3000
@@ -74,6 +76,7 @@ services:
     ports:
       - "${STUDIO_PORT:-5566}:5555"
     environment:
+      TZ: America/Santiago
       DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-mallasalud_password}@postgres:5432/${DB_NAME:-mallasalud_db}?schema=public
     volumes:
       - ./prisma:/app/prisma

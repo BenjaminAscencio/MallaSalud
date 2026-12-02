@@ -1,7 +1,7 @@
 FROM node:20-alpine AS base
 
-# Instalar dependencias del sistema necesarias para Prisma en Alpine Linux
-RUN apk add --no-cache libc6-compat openssl
+# Instalar dependencias del sistema necesarias para Prisma y zona horaria Chile en Alpine Linux
+RUN apk add --no-cache libc6-compat openssl tzdata
 
 WORKDIR /app
 
@@ -21,7 +21,8 @@ COPY . .
 # Compilar aplicación Next.js para producción (Railway / VPS)
 RUN npm run build
 
-# Variables de entorno para Next.js en Docker
+# Variables de entorno para Next.js y zona horaria Chile en Docker
+ENV TZ=America/Santiago
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
