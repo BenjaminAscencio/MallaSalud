@@ -170,9 +170,12 @@ async function runTests() {
   // ------------------------------------------------------------------
   // 2. HU-002 + HU-008: Concurrencia TTL 120s, Canal WEB, GSM-7, Cancelación y Reciclaje
   // ------------------------------------------------------------------
+  const toLocalYmd = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
   const mañanaDate = new Date();
   mañanaDate.setDate(mañanaDate.getDate() + 1);
-  const fechaManana = mañanaDate.toISOString().split("T")[0];
+  const fechaManana = toLocalYmd(mañanaDate);
 
   let bloqueTestConcurrenciaId = "";
   let bloqueDisponibleManana2Id = "";
@@ -289,7 +292,7 @@ async function runTests() {
 
     const fechaFutura = new Date();
     fechaFutura.setDate(fechaFutura.getDate() + 5);
-    const fechaStr = fechaFutura.toISOString().split("T")[0];
+    const fechaStr = toLocalYmd(fechaFutura);
 
     const genRes = await fetch(`${baseURL}/api/v1/some/agendas/generar`, {
       method: "POST",

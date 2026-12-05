@@ -21,7 +21,7 @@ docker compose up -d --build
 > **Cómo arranca automáticamente sin fricción:**
 > - **Sin `.env` obligatorio:** `docker-compose.yml` marca `.env` como opcional (`required: false`) usando valores seguros por defecto para base de datos, puertos y sesión local, con zona horaria `America/Santiago`.
 > - **Auto-seed en BD vacía:** al iniciar, `scripts/seed-if-empty.mjs` revisa si PostgreSQL está vacío y carga automáticamente pacientes, profesionales, boxes, agendas y credenciales RBAC sin sobrescribir cambios posteriores.
-> - **Servicios orquestados:** `mallasalud_app` (Next.js `:3100`), `mallasalud_postgres` (PostgreSQL 16 `:5439`), `mallasalud_studio` (Prisma Studio `:5566`) y `mallasalud_tunnel` (túnel HTTPS Cloudflare con métricas internas en `:20241` autodetectadas por `src/lib/ivr/tunnelUrl.ts`).
+> - **Servicios orquestados:** `mallasalud_app` (Next.js `:3100`), `mallasalud_postgres` (PostgreSQL 16 `:5439`), `mallasalud_studio` (Prisma Studio `:5566`) y `mallasalud_tunnel` (túnel HTTPS Cloudflare con métricas internas en `:20241` autodetectadas por `src/backend/ivr/tunnelUrl.ts`).
 
 ### (Opcional) Activar telefonía real Twilio y Gemini API
 ```bash
@@ -57,12 +57,12 @@ docker compose up -d --force-recreate app
 ## 3. Central Telefónica Híbrida (`VOZ_IVR`) y SMS Transaccional
 
 1. **Inicia sesión (`SOME`)** en [http://localhost:3100/login](http://localhost:3100/login) y abre [http://localhost:3100/ivr](http://localhost:3100/ivr).
-2. **URL pública automática:** `src/lib/ivr/tunnelUrl.ts` detecta en vivo la URL del contenedor `tunnel` (`https://xxxx.trycloudflare.com`) o prioriza `PUBLIC_WEBHOOK_BASE_URL` en producción.
+2. **URL pública automática:** `src/backend/ivr/tunnelUrl.ts` detecta en vivo la URL del contenedor `tunnel` (`https://xxxx.trycloudflare.com`) o prioriza `PUBLIC_WEBHOOK_BASE_URL` en producción.
 3. **Separación estricta Voz vs. Teclado DTMF (`modoInteraccion`):**
    - El saludo inicial ofrece elegir entre teclado (`1` pedir / `2` anular) o hablar directo.
    - Si el paciente responde por **Voz**, la central conversa sin mencionar teclas, botones, numeral ni asterisco, tolerando pausas de RUT y rotacismo (`lut`, `router`, `taide`, `matlona`).
    - Si el paciente usa **Teclado DTMF** (`*` o `0` = `K` + `#`), las instrucciones son 100% de marcación y el webhook cambia `<Gather input="dtmf">` para evitar interferencias por ruido ambiente.
-4. **Ticket SMS real vía Twilio (`src/lib/ivr/twilioSms.ts`):**
+4. **Ticket SMS real vía Twilio (`src/backend/ivr/twilioSms.ts`):**
    - Solo se envía SMS real en llamadas telefónicas Twilio reales (`CallSid` `CA...`); simulaciones web y pruebas QA auditan en PostgreSQL sin consumir cuota.
    - Ticket GSM-7 `<= 160` caracteres con código, especialidad, fecha, box y aviso de reagendamiento/anulación llamando (`30m` antes). En cuentas **Twilio Free Trial** que devuelvan error `572006`, reintenta automáticamente con la plantilla `TWILIO_TRIAL_SMS_TEMPLATE` (`sms_appointment_reminders`) registrando estado `ENVIADO_TWILIO_TRIAL`.
 
@@ -136,10 +136,14 @@ mallasalud/
     │       ├── ivr/{configure-inbound,status,reset}/route.ts
     │       ├── twilio/voice/route.ts           # Webhook público Twilio (Voz/DTMF separados)
     │       └── v1/{auth,box,citas,pacientes,some}/**
-    ├── components/common/                      # Header, IntranetHeader, Footer
-    └── lib/
-        ├── core/                               # prisma, ensureDbIndexes, sessionToken, password, authServer
-        ├── shared/utils/                       # rut, edad, codigo-reserva, sms (GSM-7 <= 160)
-        ├── web/services/                       # pacientes, agendas, bloqueo (TTL 120s), ventanilla, box
-        └── ivr/                                # ivrScheduleService, voiceAgent, twilioSms, tunnelUrl, types
+    ├── backend/
+    │   ├── core/                               # prisma, ensureDbIndexes, sessionToken, password, authServer
+    │   ├── services/                           # pacientes, agendas, bloqueo (TTL 120s), ventanilla, box
+    │   └── ivr/                                # ivrScheduleService, voiceAgent, twilioSms, tunnelUrl
+    ├── frontend/
+    │   ├── components/                         # Header, IntranetHeader, Footer, DemoMode, PhoneSimulator
+    │   └── demo/                               # Pasos guiados de la demostración (4 actos)
+    └── shared/
+        ├── types/                              # Tipos compartidos (ivr.ts)
+        └── utils/                              # rut, edad, codigo-reserva, sms (GSM-7 <= 160)
 ```

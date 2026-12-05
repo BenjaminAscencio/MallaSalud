@@ -215,9 +215,7 @@ MallaSalud/
 │   ├── Evidencias grupales/                    # Entregables grupales de Fase 1
 │   └── Evidencias individuales/                # Autoevaluaciones y diarios reflexivos
 ├── Fase 2/
-│   ├── Evidencias Proyecto/
-│   │   ├── Actas Control de Avances/           # Actas de avance semanal (S7, S9, S11, S13)
-│   │   └── ...                                 # Product Vision, Backlog, DoD, Documento de Diseño
+│   ├── Evidencias Proyecto/                    # Doc 01-05 y Actas Control de Avances (.docx y .pdf)
 │   ├── Evidencias grupales/                    # Guías y presentaciones de avance
 │   └── Evidencias individuales/                # Diarios reflexivos individuales
 ├── Fase 3/
@@ -246,10 +244,14 @@ MallaSalud/
         │       ├── ivr/                        # configure-inbound, status, reset (Rol SOME)
         │       ├── twilio/voice/route.ts       # Webhook público TwiML (Voz neural + DTMF aislado)
         │       └── v1/                         # auth, box, citas, pacientes, some
-        ├── components/common/                  # Header, IntranetHeader y Footer
-        └── lib/
-            ├── core/                           # prisma, ensureDbIndexes, sessionToken, password, authServer
-            ├── shared/utils/                   # rut, edad, codigo-reserva, sms (GSM-7 <= 160)
-            ├── web/services/                   # pacientes, agendas, bloqueo (120s), ventanilla, box
-            └── ivr/                            # ivrScheduleService, voiceAgent, twilioSms, tunnelUrl, types
+        ├── backend/
+        │   ├── core/                           # prisma, ensureDbIndexes, sessionToken, password, authServer
+        │   ├── services/                       # pacientes, agendas, bloqueo (120s), ventanilla, box
+        │   └── ivr/                            # ivrScheduleService, voiceAgent, twilioSms, tunnelUrl
+        ├── frontend/
+        │   ├── components/                     # Header, IntranetHeader, Footer, DemoMode, PhoneSimulator
+        │   └── demo/                           # Pasos guiados de la demostración (4 actos)
+        └── shared/
+            ├── types/                          # Tipos compartidos (ivr.ts)
+            └── utils/                          # rut, edad, codigo-reserva, sms (GSM-7 <= 160)
 ```

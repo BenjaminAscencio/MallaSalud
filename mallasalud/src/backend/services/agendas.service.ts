@@ -42,6 +42,15 @@ function construirTimestamp(fechaBase: Date, horaHHMM: string): Date {
  * Normaliza la fecha a medianoche (00:00:00.000) local para consistencia en la BD.
  */
 export function normalizarFecha(fechaInput: string | Date): Date {
+  if (typeof fechaInput === "string") {
+    const soloFechaMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaInput.trim());
+    if (soloFechaMatch) {
+      const anio = Number(soloFechaMatch[1]);
+      const mes = Number(soloFechaMatch[2]);
+      const dia = Number(soloFechaMatch[3]);
+      return new Date(anio, mes - 1, dia, 0, 0, 0, 0);
+    }
+  }
   const d = typeof fechaInput === "string" ? new Date(fechaInput) : new Date(fechaInput);
   if (isNaN(d.getTime())) {
     throw new AgendaValidationError("Fecha proporcionada inválida.");
