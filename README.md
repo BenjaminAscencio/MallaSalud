@@ -94,13 +94,15 @@ MallaSalud implementa una **arquitectura monolítica modular contenerizada** cen
 
 ## Levantamiento en 1 Solo Comando (`docker compose up`)
 
-Puedes ejecutarlo **directamente desde la raíz `MallaSalud/`** (o dentro de `MallaSalud/mallasalud/`):
+Clona el repositorio y levanta todo el stack **directamente desde la raíz `MallaSalud/`** (o dentro de `MallaSalud/mallasalud/`):
 
 ```bash
+git clone https://github.com/BenjaminAscencio/MallaSalud.git
+cd MallaSalud
 docker compose up -d --build
 ```
 
-> *El proyecto arranca **incluso sin archivo `.env`**: si PostgreSQL está vacío, `scripts/seed-if-empty.mjs` carga automáticamente pacientes, profesionales, credenciales RBAC, boxes y agendas del día y de mañana.*
+> *El proyecto arranca **incluso sin archivo `.env`**, con zona horaria `America/Santiago` y puertos dedicados (`3100`, `5439`, `5566`) para no chocar con otros contenedores Docker. Si PostgreSQL parte vacío, `scripts/seed-if-empty.mjs` carga automáticamente pacientes, profesionales, credenciales RBAC, boxes y agendas del día y de mañana.*
 
 ### Servicios levantados automáticamente
 1. **`mallasalud_app`**: Aplicación Next.js en [http://localhost:3100](http://localhost:3100) (sincroniza esquema Prisma y ejecuta auto-seed inicial).
@@ -191,10 +193,10 @@ docker compose logs -f tunnel
 docker compose exec app npm run db:seed
 
 # Ejecutar suite QA integral end-to-end (11 suites: RBAC, concurrencia 120s, GSM-7, Box e IVR)
-cd mallasalud && node scripts/test-api.mjs
+docker compose exec app npm run test:api
 
 # Verificar tipos TypeScript
-cd mallasalud && npx tsc --noEmit
+docker compose exec app npx tsc --noEmit
 
 # Detener contenedores
 docker compose down
@@ -220,7 +222,7 @@ MallaSalud/
 │   └── Evidencias individuales/                # Diarios reflexivos individuales
 ├── Fase 3/
 │   ├── Evidencias grupales/                    # PPT Defensa Final
-│   └── Evidencias individuales/                # Carpeta lista para evidencias individuales de Fase 3
+│   └── Evidencias individuales/                # Diarios de reflexión Fase 3 (Benjamín y Pablo)
 ├── Video avance/                               # Videos de avance y maqueta del sistema
 └── mallasalud/
     ├── .env.example                            # Plantilla documentada de variables (sin secretos)
@@ -240,6 +242,7 @@ MallaSalud/
         │   ├── login/                          # Autenticación Institucional RBAC (/login)
         │   └── api/
         │       ├── call/start/route.ts         # Inicio de llamada saliente Twilio (Rol SOME)
+        │       ├── demo/preparar/route.ts      # Reinicio limpio de datos para Demo Guiada
         │       ├── ivr/                        # configure-inbound, status, reset (Rol SOME)
         │       ├── twilio/voice/route.ts       # Webhook público TwiML (Voz neural + DTMF aislado)
         │       └── v1/                         # auth, box, citas, pacientes, some

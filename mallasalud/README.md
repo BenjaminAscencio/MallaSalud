@@ -19,9 +19,9 @@ docker compose up -d --build
 ```
 
 > **Cómo arranca automáticamente sin fricción:**
-> - **Sin `.env` obligatorio:** `docker-compose.yml` marca `.env` como opcional (`required: false`) usando valores seguros por defecto para base de datos, puerto y sesión local.
+> - **Sin `.env` obligatorio:** `docker-compose.yml` marca `.env` como opcional (`required: false`) usando valores seguros por defecto para base de datos, puertos y sesión local, con zona horaria `America/Santiago`.
 > - **Auto-seed en BD vacía:** al iniciar, `scripts/seed-if-empty.mjs` revisa si PostgreSQL está vacío y carga automáticamente pacientes, profesionales, boxes, agendas y credenciales RBAC sin sobrescribir cambios posteriores.
-> - **Servicios orquestados:** `mallasalud_app` (Next.js `:3000`), `mallasalud_postgres` (PostgreSQL 16 `:5433`), `mallasalud_studio` (Prisma Studio `:5555`) y `mallasalud_tunnel` (túnel HTTPS Cloudflare con métricas internas en `:20241` autodetectadas por `src/lib/ivr/tunnelUrl.ts`).
+> - **Servicios orquestados:** `mallasalud_app` (Next.js `:3100`), `mallasalud_postgres` (PostgreSQL 16 `:5439`), `mallasalud_studio` (Prisma Studio `:5566`) y `mallasalud_tunnel` (túnel HTTPS Cloudflare con métricas internas en `:20241` autodetectadas por `src/lib/ivr/tunnelUrl.ts`).
 
 ### (Opcional) Activar telefonía real Twilio y Gemini API
 ```bash
@@ -34,13 +34,13 @@ docker compose up -d --force-recreate app
 
 ## 2. Enlaces de Acceso y Roles RBAC
 
-* **Portal Pacientes Público (HU-001/002/008):** [http://localhost:3000](http://localhost:3000) *(bloqueo temporal **TTL 120s**, reserva `WEB`, comprobante imprimible/PDF y anulación oportuna `>= 30 min`)*
-* **Acceso Funcionarios / Login RBAC:** [http://localhost:3000/login](http://localhost:3000/login) *(cookie `HttpOnly` firmada `HMAC-SHA256` validada por `src/proxy.ts`)*
-* **Consola de Agendas SOME (HU-005):** [http://localhost:3000/some/agendas](http://localhost:3000/some/agendas) *(Rol `SOME`)*
-* **Ventanilla Presencial SOME (HU-006):** [http://localhost:3000/some/ventanilla](http://localhost:3000/some/ventanilla) *(Rol `SOME` · `VENTANILLA_SOME`)*
-* **Central Telefónica IA (Canal `VOZ_IVR`):** [http://localhost:3000/ivr](http://localhost:3000/ivr) *(Rol `SOME` · llamadas entrantes/salientes, simulador Voz/DTMF y Bandeja SMS GSM-7)*
-* **Panel Box Clínico (HU-007):** [http://localhost:3000/doctor](http://localhost:3000/doctor) *(Rol `PROFESIONAL` · nómina operativa Zero Dashboard para `ATENDIDA` / `NO_ASISTE` con tolerancia de 15 min)*
-* **Prisma Studio (Base de Datos):** [http://localhost:5555](http://localhost:5555)
+* **Portal Pacientes Público (HU-001/002/008):** [http://localhost:3100](http://localhost:3100) *(bloqueo temporal **TTL 120s**, reserva `WEB`, comprobante imprimible/PDF y anulación oportuna `>= 30 min`)*
+* **Acceso Funcionarios / Login RBAC:** [http://localhost:3100/login](http://localhost:3100/login) *(cookie `HttpOnly` firmada `HMAC-SHA256` validada por `src/proxy.ts`)*
+* **Consola de Agendas SOME (HU-005):** [http://localhost:3100/some/agendas](http://localhost:3100/some/agendas) *(Rol `SOME`)*
+* **Ventanilla Presencial SOME (HU-006):** [http://localhost:3100/some/ventanilla](http://localhost:3100/some/ventanilla) *(Rol `SOME` · `VENTANILLA_SOME`)*
+* **Central Telefónica IA (Canal `VOZ_IVR`):** [http://localhost:3100/ivr](http://localhost:3100/ivr) *(Rol `SOME` · llamadas entrantes/salientes, simulador Voz/DTMF y Bandeja SMS GSM-7)*
+* **Panel Box Clínico (HU-007):** [http://localhost:3100/doctor](http://localhost:3100/doctor) *(Rol `PROFESIONAL` · nómina operativa Zero Dashboard para `ATENDIDA` / `NO_ASISTE` con tolerancia de 15 min)*
+* **Prisma Studio (Base de Datos):** [http://localhost:5566](http://localhost:5566)
 
 ### Credenciales Institucionales de Prueba (Auto-Seed)
 
@@ -56,7 +56,7 @@ docker compose up -d --force-recreate app
 
 ## 3. Central Telefónica Híbrida (`VOZ_IVR`) y SMS Transaccional
 
-1. **Inicia sesión (`SOME`)** en [http://localhost:3000/login](http://localhost:3000/login) y abre [http://localhost:3000/ivr](http://localhost:3000/ivr).
+1. **Inicia sesión (`SOME`)** en [http://localhost:3100/login](http://localhost:3100/login) y abre [http://localhost:3100/ivr](http://localhost:3100/ivr).
 2. **URL pública automática:** `src/lib/ivr/tunnelUrl.ts` detecta en vivo la URL del contenedor `tunnel` (`https://xxxx.trycloudflare.com`) o prioriza `PUBLIC_WEBHOOK_BASE_URL` en producción.
 3. **Separación estricta Voz vs. Teclado DTMF (`modoInteraccion`):**
    - El saludo inicial ofrece elegir entre teclado (`1` pedir / `2` anular) o hablar directo.
@@ -101,10 +101,10 @@ docker compose logs -f tunnel
 docker compose exec app npm run db:seed
 
 # Ejecutar suite QA integral end-to-end (11 suites)
-node scripts/test-api.mjs
+docker compose exec app npm run test:api
 
 # Verificar tipos TypeScript
-npx tsc --noEmit
+docker compose exec app npx tsc --noEmit
 
 # Detener los contenedores
 docker compose down
