@@ -1,12 +1,12 @@
 // src/app/api/ivr/status/route.ts
 
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
-import { requireRole } from "@/lib/core/authServer";
+import prisma from "@/backend/core/prisma";
+import { requireRole } from "@/backend/core/authServer";
 import {
   getIvrScheduleSnapshot,
   resetIvrDemoData,
-} from "@/lib/ivrScheduleService";
+} from "@/backend/ivr/ivrScheduleService";
 import {
   getAllIvrSessions,
   clearIvrSessions,
@@ -14,8 +14,8 @@ import {
   iniciarBienvenidaIvr,
   procesarTurnoIvr,
   procesarTurnoVoz,
-} from "@/lib/voiceAgent";
-import { resolvePublicWebhookBaseUrl } from "@/lib/ivr/tunnelUrl";
+} from "@/backend/ivr/voiceAgent";
+import { resolvePublicWebhookBaseUrl } from "@/backend/ivr/tunnelUrl";
 
 async function obtenerRecentSms() {
   const rows = await prisma.registroSms.findMany({

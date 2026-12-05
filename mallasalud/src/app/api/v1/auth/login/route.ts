@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
-import { verifyPassword } from "@/lib/core/password";
+import prisma from "@/backend/core/prisma";
+import { verifyPassword } from "@/backend/core/password";
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
   signSessionToken,
   RolSistema,
-} from "@/lib/core/sessionToken";
-import { normalizarRut, validarRut } from "@/lib/utils/rut";
+} from "@/backend/core/sessionToken";
+import { normalizarRut, validarRut } from "@/shared/utils/rut";
 
 /**
  * POST /api/v1/auth/login

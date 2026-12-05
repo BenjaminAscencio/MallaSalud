@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/core/sessionToken";
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/backend/core/sessionToken";
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

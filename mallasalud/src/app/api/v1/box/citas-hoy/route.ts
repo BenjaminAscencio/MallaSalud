@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/core/authServer";
-import { obtenerCitasHoyBox, BoxError } from "@/lib/web/services/box.service";
+import { requireRole } from "@/backend/core/authServer";
+import { obtenerCitasHoyBox, BoxError } from "@/backend/services/box.service";
 
 /**
  * GET /api/v1/box/citas-hoy

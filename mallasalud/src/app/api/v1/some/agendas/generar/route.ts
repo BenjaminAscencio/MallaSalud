@@ -3,8 +3,8 @@ import {
   generarAgendaConBloques,
   AgendaConflictError,
   AgendaValidationError,
-} from "@/lib/services/agendas.service";
-import { requireRole } from "@/lib/core/authServer";
+} from "@/backend/services/agendas.service";
+import { requireRole } from "@/backend/core/authServer";
 import { Especialidad } from "@prisma/client";
 
 /**

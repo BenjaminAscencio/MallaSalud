@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { formatearRut, limpiarRut } from "@/lib/utils/rut";
-import { estimarFechaNacimientoPorRut } from "@/lib/utils/edad";
+import { formatearRut, limpiarRut } from "@/shared/utils/rut";
+import { estimarFechaNacimientoPorRut } from "@/shared/utils/edad";
 import {
   MagnifyingGlassIcon,
   UserPlusIcon,

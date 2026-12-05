@@ -3,7 +3,7 @@ import {
   verificarPacientePorRut,
   RutInvalidoError,
   PacienteNotFoundError,
-} from "@/lib/services/pacientes.service";
+} from "@/backend/services/pacientes.service";
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQ = 60;

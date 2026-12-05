@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listarAgendas } from "@/lib/services/agendas.service";
-import { requireRole } from "@/lib/core/authServer";
+import { listarAgendas } from "@/backend/services/agendas.service";
+import { requireRole } from "@/backend/core/authServer";
 import { Especialidad } from "@prisma/client";
 
 /**

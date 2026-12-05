@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CanalOrigen } from "@prisma/client";
-import { agendarCitaVentanilla, VentanillaError } from "@/lib/web/services/ventanilla.service";
+import { agendarCitaVentanilla, VentanillaError } from "@/backend/services/ventanilla.service";
 
 /**
  * POST /api/v1/citas/confirmar

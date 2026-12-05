@@ -3,8 +3,8 @@ import {
   altaRapidaPaciente,
   RutInvalidoError,
   PacienteYaExisteError,
-} from "@/lib/services/pacientes.service";
-import { requireRole } from "@/lib/core/authServer";
+} from "@/backend/services/pacientes.service";
+import { requireRole } from "@/backend/core/authServer";
 
 /**
  * POST /api/v1/some/pacientes/alta-rapida

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/core/authServer";
+import { getSessionFromRequest } from "@/backend/core/authServer";
 
 /**
  * GET /api/v1/auth/me

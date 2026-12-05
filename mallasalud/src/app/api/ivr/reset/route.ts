@@ -1,12 +1,12 @@
 // src/app/api/ivr/reset/route.ts
 
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/core/authServer";
+import { requireRole } from "@/backend/core/authServer";
 import {
   resetIvrDemoData,
   getIvrScheduleSnapshot,
-} from "@/lib/ivrScheduleService";
-import { clearIvrSessions } from "@/lib/voiceAgent";
+} from "@/backend/ivr/ivrScheduleService";
+import { clearIvrSessions } from "@/backend/ivr/voiceAgent";
 
 export async function POST(req: Request) {
   const auth = await requireRole(req, ["SOME"]);

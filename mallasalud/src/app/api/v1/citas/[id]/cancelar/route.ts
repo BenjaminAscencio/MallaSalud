@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma from "@/backend/core/prisma";
 import { EstadoBloque, EstadoCita } from "@prisma/client";
-import { construirSmsCancelacion } from "@/lib/utils/sms";
+import { construirSmsCancelacion } from "@/shared/utils/sms";
 
 export const MINUTOS_ANTICIPACION_CANCELACION = 30;
 

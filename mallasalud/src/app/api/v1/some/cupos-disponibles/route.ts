@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listarCuposDisponibles } from "@/lib/services/ventanilla.service";
-import { requireRole } from "@/lib/core/authServer";
+import { listarCuposDisponibles } from "@/backend/services/ventanilla.service";
+import { requireRole } from "@/backend/core/authServer";
 import { Especialidad } from "@prisma/client";
 
 /**

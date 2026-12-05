@@ -1,4 +1,4 @@
-import { Header, Footer } from "@/components";
+import { Header, Footer } from "@/frontend/components";
 
 export default function PacienteLayout({
   children,

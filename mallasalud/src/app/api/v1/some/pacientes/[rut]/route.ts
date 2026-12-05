@@ -3,8 +3,8 @@ import {
   obtenerPacientePorRut,
   RutInvalidoError,
   PacienteNotFoundError,
-} from "@/lib/services/pacientes.service";
-import { requireRole } from "@/lib/core/authServer";
+} from "@/backend/services/pacientes.service";
+import { requireRole } from "@/backend/core/authServer";
 
 /**
  * GET /api/v1/some/pacientes/[rut]

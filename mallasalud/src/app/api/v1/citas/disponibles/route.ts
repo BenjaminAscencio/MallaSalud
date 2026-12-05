@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listarCuposDisponibles } from "@/lib/web/services/ventanilla.service";
+import { listarCuposDisponibles } from "@/backend/services/ventanilla.service";
 import { Especialidad } from "@prisma/client";
 
 /**

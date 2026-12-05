@@ -24,9 +24,9 @@ import {
   MessageSquare,
   PhoneIncoming,
 } from "lucide-react";
-import { IvrTimeSlot, IvrCallSession, IvrTranscriptEntry } from "@/lib/ivr/types";
-import PhoneSimulator from "@/components/ivr/PhoneSimulator";
-import { emitDemoEvent, useDemoMode } from "@/components/demo/DemoModeProvider";
+import { IvrTimeSlot, IvrCallSession, IvrTranscriptEntry } from "@/shared/types/ivr";
+import PhoneSimulator from "@/frontend/components/ivr/PhoneSimulator";
+import { emitDemoEvent, useDemoMode } from "@/frontend/components/demo/DemoModeProvider";
 
 interface RecentSmsItem {
   id: string;

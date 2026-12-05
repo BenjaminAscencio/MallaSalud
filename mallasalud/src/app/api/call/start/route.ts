@@ -2,8 +2,8 @@
 
 import { NextResponse } from "next/server";
 import twilio from "twilio";
-import { requireRole } from "@/lib/core/authServer";
-import { resolvePublicWebhookBaseUrl } from "@/lib/ivr/tunnelUrl";
+import { requireRole } from "@/backend/core/authServer";
+import { resolvePublicWebhookBaseUrl } from "@/backend/ivr/tunnelUrl";
 
 export async function POST(req: Request) {
   const auth = await requireRole(req, ["SOME"]);

@@ -3,7 +3,7 @@ import {
   adquirirBloqueoTemporal,
   liberarBloqueoTemporal,
   BloqueoError,
-} from "@/lib/web/services/bloqueo.service";
+} from "@/backend/services/bloqueo.service";
 
 /**
  * POST /api/v1/citas/bloqueo-temporal

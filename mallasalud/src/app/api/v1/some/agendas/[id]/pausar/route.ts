@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { pausarAgenda, AgendaValidationError } from "@/lib/services/agendas.service";
-import { requireRole } from "@/lib/core/authServer";
+import { pausarAgenda, AgendaValidationError } from "@/backend/services/agendas.service";
+import { requireRole } from "@/backend/core/authServer";
 
 /**
  * PUT /api/v1/some/agendas/[id]/pausar

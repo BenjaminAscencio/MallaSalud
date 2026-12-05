@@ -1,4 +1,4 @@
-import { IntranetHeader } from "@/components";
+import { IntranetHeader } from "@/frontend/components";
 
 export default function PersonalSomeLayout({
   children,

@@ -15,7 +15,7 @@ import {
   TableCellsIcon,
   ClockIcon,
 } from "@heroicons/react/24/outline";
-import { emitDemoEvent } from "@/components/demo/DemoModeProvider";
+import { emitDemoEvent } from "@/frontend/components/demo/DemoModeProvider";
 import "./agendas.css";
 
 type PerfilJornada = "MANANA" | "TARDE" | "COMPLETA" | "PERSONALIZADO";

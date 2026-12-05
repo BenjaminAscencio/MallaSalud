@@ -7,8 +7,8 @@ import {
   iniciarBienvenidaIvr,
   procesarTurnoIvr,
   updateIvrSession,
-} from "@/lib/voiceAgent";
-import { IvrExpectedInput, IvrInteractionMode, IvrStep } from "@/lib/ivr/types";
+} from "@/backend/ivr/voiceAgent";
+import { IvrExpectedInput, IvrInteractionMode, IvrStep } from "@/shared/types/ivr";
 
 const VoiceResponse = twilio.twiml.VoiceResponse;
 

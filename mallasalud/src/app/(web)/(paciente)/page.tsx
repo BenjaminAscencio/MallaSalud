@@ -2,8 +2,8 @@
 
 import { useState, useCallback, useMemo, useEffect } from "react";
 import Link from "next/link";
-import { formatearRut, limpiarRut } from "@/lib/utils/rut";
-import { emitDemoEvent, useDemoMode } from "@/components/demo/DemoModeProvider";
+import { formatearRut, limpiarRut } from "@/shared/utils/rut";
+import { emitDemoEvent, useDemoMode } from "@/frontend/components/demo/DemoModeProvider";
 import {
   CalendarDaysIcon,
   ClockIcon,

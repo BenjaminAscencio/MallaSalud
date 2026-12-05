@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { agendarCitaVentanilla, VentanillaError } from "@/lib/services/ventanilla.service";
-import { requireRole } from "@/lib/core/authServer";
+import { agendarCitaVentanilla, VentanillaError } from "@/backend/services/ventanilla.service";
+import { requireRole } from "@/backend/core/authServer";
 
 /**
  * POST /api/v1/some/citas/agendar-ventanilla

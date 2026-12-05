@@ -3,7 +3,7 @@ import {
   obtenerPacientePorRut,
   RutInvalidoError,
   PacienteNotFoundError,
-} from "@/lib/web/services/pacientes.service";
+} from "@/backend/services/pacientes.service";
 
 /**
  * GET /api/v1/pacientes/[rut]/citas

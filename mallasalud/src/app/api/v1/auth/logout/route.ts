@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME } from "@/lib/core/sessionToken";
+import { SESSION_COOKIE_NAME } from "@/backend/core/sessionToken";
 
 /**
  * POST /api/v1/auth/logout

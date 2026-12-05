@@ -7,9 +7,9 @@ import {
   RolUsuario,
 } from "@prisma/client";
 import { fakerES_MX as faker } from "@faker-js/faker";
-import { hashPassword } from "../src/lib/core/password";
-import { ensurePartialUniqueCitaIndex } from "../src/lib/core/ensureDbIndexes";
-import { construirSmsConfirmacion } from "../src/lib/shared/utils/sms";
+import { hashPassword } from "../src/backend/core/password";
+import { ensurePartialUniqueCitaIndex } from "../src/backend/core/ensureDbIndexes";
+import { construirSmsConfirmacion } from "../src/shared/utils/sms";
 
 const prisma = new PrismaClient();
 

@@ -10,7 +10,7 @@ import {
   BuildingOfficeIcon,
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
-import { emitDemoEvent, useDemoMode } from "@/components/demo/DemoModeProvider";
+import { emitDemoEvent, useDemoMode } from "@/frontend/components/demo/DemoModeProvider";
 import "./doctor.css";
 
 interface CitaBoxItem {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import twilio from "twilio";
-import { requireRole } from "@/lib/core/authServer";
-import { resolvePublicWebhookBaseUrl } from "@/lib/ivr/tunnelUrl";
+import { requireRole } from "@/backend/core/authServer";
+import { resolvePublicWebhookBaseUrl } from "@/backend/ivr/tunnelUrl";
 
 /**
  * POST /api/ivr/configure-inbound

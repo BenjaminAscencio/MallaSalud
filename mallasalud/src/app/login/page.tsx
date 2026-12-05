@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { LockClosedIcon, ArrowLeftIcon, PlayCircleIcon } from "@heroicons/react/24/outline";
-import { FontScaleControl } from "@/components/common";
-import { useDemoMode } from "@/components/demo/DemoModeProvider";
+import { FontScaleControl } from "@/frontend/components/common";
+import { useDemoMode } from "@/frontend/components/demo/DemoModeProvider";
 import "./login.css";
 
 export default function LoginPage() {

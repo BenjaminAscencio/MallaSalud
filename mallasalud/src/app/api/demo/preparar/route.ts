@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import prisma from "@/backend/core/prisma";
 import {
   CanalOrigen,
   Especialidad,
@@ -7,9 +7,9 @@ import {
   EstadoCita,
   RolUsuario,
 } from "@prisma/client";
-import { hashPassword } from "@/lib/core/password";
-import { ensurePartialUniqueCitaIndex } from "@/lib/core/ensureDbIndexes";
-import { clearIvrSessions } from "@/lib/voiceAgent";
+import { hashPassword } from "@/backend/core/password";
+import { ensurePartialUniqueCitaIndex } from "@/backend/core/ensureDbIndexes";
+import { clearIvrSessions } from "@/backend/ivr/voiceAgent";
 
 /**
  * POST /api/demo/preparar

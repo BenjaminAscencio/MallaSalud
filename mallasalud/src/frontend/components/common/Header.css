@@ -1,0 +1,141 @@
+@reference "../../../app/globals.css";
+
+.site-header {
+  @apply print:hidden sticky top-0 z-50 w-full bg-white/95 dark:bg-[#11221F]/95 backdrop-blur-md border-b border-border-subtle dark:border-surface-dark-accent font-sans transition-colors duration-200;
+}
+
+.site-header-container {
+  @apply w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8;
+}
+
+.site-header-row {
+  @apply flex items-center justify-between min-h-16 py-2 gap-2 sm:gap-4 flex-wrap;
+}
+
+.site-header-brand {
+  @apply flex items-center gap-2.5 rounded-xl p-1 min-w-0 shrink;
+}
+
+.site-header-logo-box {
+  @apply relative w-9 h-9 shrink-0 bg-surface-bg dark:bg-surface-dark-elevated rounded-lg border border-border-subtle dark:border-border-dark-accent p-1 flex items-center justify-center group-hover:border-teal-primary transition-all;
+}
+
+.site-header-logo-img {
+  @apply object-contain w-full h-full;
+}
+
+.site-header-brand-text {
+  @apply flex flex-col min-w-0;
+}
+
+.site-header-brand-top {
+  @apply flex items-center gap-1.5 flex-wrap;
+}
+
+.site-header-brand-title {
+  @apply font-bold text-base sm:text-lg tracking-tight text-teal-deep dark:text-text-dark-main truncate;
+}
+
+.site-header-brand-highlight {
+  @apply text-teal-primary dark:text-teal-accent;
+}
+
+.site-header-brand-badge {
+  @apply text-[10px] font-semibold uppercase tracking-wider bg-mint-pale/60 dark:bg-surface-dark-accent text-teal-primary dark:text-mint-medium px-1.5 py-0.5 rounded shrink-0;
+}
+
+.site-header-brand-subtitle {
+  @apply text-[11px] text-text-muted dark:text-text-dark-muted font-normal tracking-tight hidden sm:block truncate;
+}
+
+.site-header-nav {
+  @apply hidden lg:flex items-center gap-1 shrink-0;
+}
+
+.site-header-nav-link {
+  @apply px-3 py-1.5 rounded-lg text-xs xl:text-sm font-medium transition-colors whitespace-nowrap text-text-muted dark:text-text-dark-muted hover:text-teal-deep dark:hover:text-white hover:bg-slate-100 dark:hover:bg-surface-dark-muted;
+}
+
+.site-header-nav-link-active {
+  @apply px-3 py-1.5 rounded-lg text-xs xl:text-sm transition-colors whitespace-nowrap text-teal-primary dark:text-text-dark-main bg-mint-pale/60 dark:bg-surface-dark-accent font-semibold;
+}
+
+.site-header-actions {
+  @apply flex items-center gap-2 shrink-0 flex-wrap;
+}
+
+.site-header-theme-btn {
+  @apply inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-100 dark:bg-surface-dark-elevated border border-border-subtle/70 dark:border-border-dark-accent text-teal-deep dark:text-mint-medium hover:bg-slate-200/70 dark:hover:bg-surface-dark-accent transition-colors cursor-pointer;
+}
+
+.site-header-theme-icon-sun {
+  @apply w-4 h-4 text-amber-300;
+}
+
+.site-header-theme-icon-moon {
+  @apply w-4 h-4 text-teal-deep;
+}
+
+.site-header-cta-btn {
+  @apply hidden sm:inline-flex items-center gap-1.5 bg-teal-primary hover:bg-teal-hover active:bg-teal-active text-white px-3.5 py-2 rounded-lg font-semibold text-xs lg:text-sm transition-colors whitespace-nowrap shrink-0;
+}
+
+.site-header-cta-icon {
+  @apply w-4 h-4 text-white shrink-0;
+}
+
+.site-header-mobile-menu-btn {
+  @apply lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-surface-dark-elevated border border-border-subtle/70 dark:border-border-dark-accent text-teal-deep dark:text-mint-medium hover:bg-slate-200/70 dark:hover:bg-surface-dark-accent cursor-pointer;
+}
+
+.site-header-mobile-menu-icon {
+  @apply w-5 h-5;
+}
+
+.site-header-mobile-drawer {
+  @apply lg:hidden border-t border-border-subtle dark:border-border-dark-accent bg-white dark:bg-[#11221F] shadow-xl animate-fadeIn max-h-[calc(100vh-4.5rem)] overflow-y-auto;
+}
+
+.site-header-mobile-drawer-inner {
+  @apply px-4 pt-3 pb-6 space-y-3;
+}
+
+.site-header-mobile-controls {
+  @apply flex flex-wrap items-center justify-between gap-2 bg-surface-bg dark:bg-surface-dark-elevated border border-border-subtle dark:border-border-dark-accent p-2.5 rounded-xl;
+}
+
+.site-header-mobile-a11y {
+  @apply flex items-center gap-2 flex-wrap;
+}
+
+.site-header-mobile-a11y-label {
+  @apply text-xs font-semibold text-teal-deep dark:text-mint-medium;
+}
+
+.site-header-mobile-theme-btn {
+  @apply flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-surface-dark-accent border border-border-subtle dark:border-border-dark-accent text-teal-deep dark:text-mint-medium cursor-pointer;
+}
+
+.site-header-mobile-nav-list {
+  @apply space-y-1;
+}
+
+.site-header-mobile-nav-link {
+  @apply flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold text-text-main dark:text-text-dark-main hover:text-teal-primary hover:bg-mint-pale dark:hover:bg-surface-dark-accent transition-colors;
+}
+
+.site-header-mobile-nav-link-active {
+  @apply flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold text-teal-primary dark:text-mint-medium bg-mint-pale/70 dark:bg-surface-dark-accent transition-colors;
+}
+
+.site-header-mobile-nav-arrow {
+  @apply text-teal-primary dark:text-teal-accent;
+}
+
+.site-header-mobile-cta-wrap {
+  @apply pt-2 border-t border-border-subtle dark:border-border-dark-accent;
+}
+
+.site-header-mobile-cta-btn {
+  @apply w-full flex items-center justify-center gap-2 bg-teal-primary hover:bg-teal-hover text-white py-3 rounded-xl font-bold text-sm shadow-sm mt-1;
+}
