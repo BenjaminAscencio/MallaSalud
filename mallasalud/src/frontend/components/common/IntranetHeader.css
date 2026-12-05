@@ -1,7 +1,7 @@
 @reference "../../../app/globals.css";
 
 .intranet-header {
-  @apply print:hidden sticky top-0 z-50 w-full bg-white/95 dark:bg-[#0E1E1B]/95 backdrop-blur-md border-b border-border-subtle dark:border-border-dark font-sans transition-colors duration-200;
+  @apply print:hidden sticky top-0 z-50 w-full bg-white/95 dark:bg-surface-dark/95 backdrop-blur-md border-b border-border-subtle dark:border-border-dark font-sans transition-colors duration-200;
 }
 
 .intranet-header-container {

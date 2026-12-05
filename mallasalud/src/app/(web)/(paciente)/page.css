@@ -108,7 +108,7 @@
 }
 
 .portal-step-label-pending {
-  @apply text-[10px] sm:text-xs transition-colors font-medium text-slate-400 dark:text-slate-500;
+  @apply text-[10px] sm:text-xs transition-colors font-medium text-slate-400 dark:text-slate-400;
 }
 
 .portal-step-line {

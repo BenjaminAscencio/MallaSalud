@@ -14,20 +14,20 @@
   --color-teal-darker: #132A26;
   --color-surface: #FFFFFF;
   --color-surface-bg: #F4FAF8;
-  --color-surface-dark: #122420;
-  --color-surface-dark-bg: #0B1715;
-  --color-surface-dark-elevated: #152B26;
-  --color-surface-dark-muted: #17302B;
-  --color-surface-dark-accent: #1E3F3B;
+  --color-surface-dark: #111722;
+  --color-surface-dark-bg: #0B0F14;
+  --color-surface-dark-elevated: #17202E;
+  --color-surface-dark-muted: #1D2838;
+  --color-surface-dark-accent: #132F30;
   --color-text-main: #132A26;
-  --color-text-dark-main: #E8F5F2;
+  --color-text-dark-main: #F1F5F9;
   --color-text-muted: #355C56;
-  --color-text-dark-muted: #9CC2BC;
+  --color-text-dark-muted: #94A3B8;
   --color-text-subtle: #527A73;
   --color-border-subtle: #CDECE5;
-  --color-border-dark: #21403A;
-  --color-border-dark-subtle: #264E46;
-  --color-border-dark-accent: #2A534B;
+  --color-border-dark: #1E293B;
+  --color-border-dark-subtle: #263346;
+  --color-border-dark-accent: #1F4E4A;
 
   --animate-fadeIn: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 
@@ -53,7 +53,7 @@
 
   html.dark {
     color-scheme: dark;
-    scrollbar-color: #2a534b #0b1715;
+    scrollbar-color: #334155 #0b0f14;
   }
 
   html[data-font-scale="md"] {
