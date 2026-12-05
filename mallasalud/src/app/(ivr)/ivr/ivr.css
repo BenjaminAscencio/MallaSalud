@@ -10,7 +10,35 @@
 }
 
 .ivr-card {
-  @apply bg-white dark:bg-surface-dark border border-border-subtle dark:border-border-dark rounded-xl shadow-xs;
+  @apply bg-white dark:bg-surface-dark border border-border-subtle dark:border-border-dark rounded-2xl shadow-2xs;
+}
+
+.ivr-card-header {
+  @apply px-5 py-4 border-b border-border-subtle dark:border-border-dark flex flex-wrap items-center justify-between gap-3;
+}
+
+.ivr-stat-pill {
+  @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap;
+}
+
+.ivr-input {
+  @apply w-full bg-white dark:bg-surface-dark-bg border border-border-subtle dark:border-border-dark-subtle rounded-xl px-3.5 py-2.5 text-sm text-text-main dark:text-white shadow-2xs focus:outline-none focus:border-teal-primary focus:ring-2 focus:ring-teal-primary/15 dark:focus:border-teal-accent transition-all font-mono;
+}
+
+.ivr-btn-primary {
+  @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-teal-primary hover:bg-teal-hover active:scale-[0.99] text-white transition shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
+}
+
+.ivr-btn-secondary {
+  @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-surface-dark-elevated border border-border-subtle dark:border-border-dark hover:border-teal-primary hover:bg-mint-lightest/60 dark:hover:bg-surface-dark-muted text-text-main dark:text-white transition disabled:opacity-50 cursor-pointer shrink-0;
+}
+
+.ivr-slot-card {
+  @apply rounded-xl border border-border-subtle dark:border-border-dark bg-white dark:bg-surface-dark-elevated p-4 transition-all duration-200 flex flex-col justify-between min-h-[144px] shadow-2xs hover:shadow-sm overflow-hidden;
+}
+
+.ivr-sms-card {
+  @apply rounded-xl bg-white dark:bg-surface-dark-elevated border border-border-subtle dark:border-border-dark p-4 space-y-2 text-xs shadow-2xs;
 }
 
 .ivr-console-scroll {

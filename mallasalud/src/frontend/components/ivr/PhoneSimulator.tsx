@@ -31,6 +31,7 @@ interface RecentSmsItem {
 }
 
 interface PhoneSimulatorProps {
+  mode?: "simulado" | "twilio";
   slots: IvrTimeSlot[];
   sessions: IvrCallSession[];
   recentSms: RecentSmsItem[];
@@ -40,6 +41,17 @@ interface PhoneSimulatorProps {
   onStartWelcome: () => Promise<void>;
   onSendDtmf: (digits?: string) => Promise<void>;
   onClearFlow: () => Promise<void>;
+  // Props para modo Llamada Real (Twilio)
+  phoneNumber?: string;
+  setPhoneNumber?: React.Dispatch<React.SetStateAction<string>>;
+  webhookUrl?: string;
+  setWebhookUrl?: React.Dispatch<React.SetStateAction<string>>;
+  twilioFromNumber?: string;
+  isCalling?: boolean;
+  configuringInbound?: boolean;
+  callStatusMessage?: string | null;
+  onStartRealCall?: () => Promise<void>;
+  onConfigureInbound?: () => Promise<void>;
 }
 
 const DTMF_FREQS: Record<string, [number, number]> = {
@@ -100,6 +112,7 @@ function scoreSpanishVoice(v: SpeechSynthesisVoice): number {
 }
 
 export default function PhoneSimulator({
+  mode = "simulado",
   slots,
   sessions,
   recentSms,
@@ -109,7 +122,18 @@ export default function PhoneSimulator({
   onStartWelcome,
   onSendDtmf,
   onClearFlow,
+  phoneNumber = "",
+  setPhoneNumber,
+  webhookUrl = "",
+  setWebhookUrl,
+  twilioFromNumber = "",
+  isCalling = false,
+  configuringInbound = false,
+  callStatusMessage = null,
+  onStartRealCall,
+  onConfigureInbound,
 }: PhoneSimulatorProps) {
+  const isTwilioMode = mode === "twilio";
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [callSeconds, setCallSeconds] = useState(0);
@@ -190,7 +214,7 @@ export default function PhoneSimulator({
     if (!latest || latest.id === lastSpokenIdRef.current) return;
 
     lastSpokenIdRef.current = latest.id;
-    if (!audioEnabled) return;
+    if (!audioEnabled || isTwilioMode) return;
 
     try {
       window.speechSynthesis.cancel();
@@ -213,7 +237,7 @@ export default function PhoneSimulator({
     } catch {
       setIsSpeaking(false);
     }
-  }, [transcripts, audioEnabled, spanishVoices, selectedVoiceUri]);
+  }, [transcripts, audioEnabled, isTwilioMode, spanishVoices, selectedVoiceUri]);
 
   // Limpiar voz al desmontar
   useEffect(() => {
@@ -373,28 +397,34 @@ export default function PhoneSimulator({
               <h2 className="phone-call-title">Central CESFAM MallaSalud</h2>
               <div className="phone-call-subtitle">
                 <span className="font-mono">
-                  {callActive ? `En llamada · ${formatTimer(callSeconds)}` : "Línea Gratuita 800 500 123"}
+                  {callActive
+                    ? `En llamada · ${formatTimer(callSeconds)}`
+                    : isTwilioMode
+                    ? "Twilio Voice API · Llamada Real"
+                    : "Línea Gratuita 800 500 123"}
                 </span>
-                <button
-                  type="button"
-                  onClick={toggleAudio}
-                  className="phone-audio-toggle"
-                  title={audioEnabled ? "Silenciar audio" : "Activar voz y tonos"}
-                >
-                  {audioEnabled ? (
-                    <>
-                      <Volume2 className="w-3 h-3 text-teal-accent" />
-                      <span>Voz ON</span>
-                    </>
-                  ) : (
-                    <>
-                      <VolumeX className="w-3 h-3 text-slate-400" />
-                      <span>Mute</span>
-                    </>
-                  )}
-                </button>
+                {!isTwilioMode && (
+                  <button
+                    type="button"
+                    onClick={toggleAudio}
+                    className="phone-audio-toggle"
+                    title={audioEnabled ? "Silenciar audio" : "Activar voz y tonos"}
+                  >
+                    {audioEnabled ? (
+                      <>
+                        <Volume2 className="w-3 h-3 text-teal-accent" />
+                        <span>Voz ON</span>
+                      </>
+                    ) : (
+                      <>
+                        <VolumeX className="w-3 h-3 text-slate-400" />
+                        <span>Mute</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
-              {spanishVoices.length > 1 && audioEnabled && (
+              {!isTwilioMode && spanishVoices.length > 1 && audioEnabled && (
                 <div className="pt-1 flex justify-center">
                   <select
                     aria-label="Seleccionar voz del asistente"
@@ -415,25 +445,103 @@ export default function PhoneSimulator({
             {/* Cuerpo de pantalla + Teclado */}
             <div className="phone-screen-body">
               {!callActive ? (
-                <div className="phone-standby-box">
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Simulador telefónico conectado en tiempo real a <strong>PostgreSQL</strong> y motor <strong>DTMF</strong>.
-                  </p>
-                  <p className="text-[11px] text-slate-400">
-                    Escucharás las respuestas por voz del navegador y tonos DTMF reales al presionar cada tecla.
-                  </p>
-                  <button
-                    type="button"
-                    id="btn-phone-llamar"
-                    data-demo-target="phone-btn-call"
-                    onClick={handleStartCall}
-                    disabled={isSimulating}
-                    className="phone-call-btn-green"
-                  >
-                    <Phone className="w-4 h-4" />
-                    <span>Llamar al CESFAM</span>
-                  </button>
-                </div>
+                isTwilioMode ? (
+                  <div className="flex-1 flex flex-col justify-between py-2 px-1 gap-3">
+                    <div className="space-y-2.5">
+                      <p className="text-[11px] text-slate-300 text-center leading-relaxed">
+                        Llama a tu celular real vía <strong className="text-teal-accent">Twilio Voice</strong> o activa llamadas entrantes.
+                      </p>
+
+                      <div className="space-y-2">
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-400 mb-1">
+                            Tu Teléfono (+569...)
+                          </label>
+                          <input
+                            type="text"
+                            value={phoneNumber}
+                            onChange={(e) => setPhoneNumber?.(e.target.value)}
+                            placeholder="+569XXXXXXXX"
+                            className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-teal-accent"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-400 mb-1">
+                            Webhook Público (Cloudflare / Ngrok)
+                          </label>
+                          <input
+                            type="text"
+                            value={webhookUrl}
+                            onChange={(e) => setWebhookUrl?.(e.target.value)}
+                            placeholder="https://...trycloudflare.com"
+                            className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-[11px] font-mono text-white focus:outline-none focus:border-teal-accent"
+                          />
+                        </div>
+                      </div>
+
+                      {callStatusMessage && (
+                        <div className="rounded-lg bg-slate-900/90 border border-teal-accent/40 px-2.5 py-1.5 text-[10px] font-mono text-teal-200 leading-snug">
+                          {callStatusMessage}
+                        </div>
+                      )}
+
+                      <div className="rounded-lg bg-amber-950/35 border border-amber-700/40 px-2.5 py-1.5 text-[10px] text-amber-200 leading-snug">
+                        <strong>Cuenta Trial:</strong> Al contestar presiona <kbd className="px-1 rounded bg-amber-900/60 font-mono">1</kbd> para iniciar el IVR.
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        id="btn-phone-llamar"
+                        data-demo-target="phone-btn-call"
+                        onClick={() => onStartRealCall?.()}
+                        disabled={isCalling || !phoneNumber || !webhookUrl}
+                        className="phone-call-btn-green w-full justify-center disabled:opacity-50"
+                      >
+                        <Phone className="w-4 h-4" />
+                        <span>{isCalling ? "Marcando..." : "Llamar a mi Celular"}</span>
+                      </button>
+
+                      {onConfigureInbound && (
+                        <button
+                          type="button"
+                          id="btn-activar-entrantes-twilio"
+                          onClick={() => onConfigureInbound()}
+                          disabled={configuringInbound || !webhookUrl}
+                          className="w-full py-1.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold text-slate-200 transition cursor-pointer disabled:opacity-50"
+                        >
+                          {configuringInbound
+                            ? "Vinculando..."
+                            : twilioFromNumber
+                            ? `Activar Entrantes (${twilioFromNumber})`
+                            : "Activar Entrantes en Webhook"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="phone-standby-box">
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Simulador telefónico conectado en tiempo real a <strong>PostgreSQL</strong> y motor <strong>DTMF</strong>.
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      Escucharás las respuestas por voz del navegador y tonos DTMF reales al presionar cada tecla.
+                    </p>
+                    <button
+                      type="button"
+                      id="btn-phone-llamar"
+                      data-demo-target="phone-btn-call"
+                      onClick={handleStartCall}
+                      disabled={isSimulating}
+                      className="phone-call-btn-green"
+                    >
+                      <Phone className="w-4 h-4" />
+                      <span>Llamar al CESFAM</span>
+                    </button>
+                  </div>
+                )
               ) : (
                 <>
                   {/* Subtítulos en vivo */}
