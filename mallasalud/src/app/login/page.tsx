@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { LockClosedIcon, ArrowLeftIcon, PlayCircleIcon } from "@heroicons/react/24/outline";
+import { LockClosedIcon, ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { FontScaleControl } from "@/frontend/components/common";
 import { useDemoMode } from "@/frontend/components/demo/DemoModeProvider";
 import "./login.css";
 
 export default function LoginPage() {
-  const { status, isDemoActive, currentStep, isPreparingDb, startDemo, resumeDemo } = useDemoMode();
+  const { isDemoActive, currentStep } = useDemoMode();
   const [identificador, setIdentificador] = useState("");
   const [password, setPassword] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -231,27 +231,6 @@ export default function LoginPage() {
             </div>
           </details>
         </div>
-
-        {status !== "active" && (
-          <div className="pt-2 border-t border-border-subtle dark:border-border-dark flex items-center justify-between text-xs text-text-muted dark:text-text-dark-muted">
-            <span>Presentación de Defensa</span>
-            <button
-              type="button"
-              onClick={() => (status === "paused" ? resumeDemo() : startDemo())}
-              disabled={isPreparingDb}
-              className="inline-flex items-center gap-1 font-semibold text-teal-primary dark:text-teal-accent hover:underline cursor-pointer disabled:opacity-50"
-            >
-              <PlayCircleIcon className="w-4 h-4" />
-              <span>
-                {isPreparingDb
-                  ? "Preparando BD..."
-                  : status === "paused"
-                  ? "Reanudar Demo Guiada"
-                  : "Iniciar Modo Demo"}
-              </span>
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

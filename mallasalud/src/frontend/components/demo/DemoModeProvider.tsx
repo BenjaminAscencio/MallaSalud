@@ -36,6 +36,7 @@ interface DemoContextValue {
   savedRoute: string;
   isPreparingDb: boolean;
   startDemo: (options?: { resetDb?: boolean; fromStep?: number }) => Promise<void>;
+  prepareDbOnly: () => Promise<boolean>;
   pauseDemo: () => void;
   resumeDemo: () => void;
   stopDemo: () => void;
@@ -214,6 +215,22 @@ export function DemoModeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const prepareDbOnly = useCallback(async () => {
+    setIsPreparingDb(true);
+    try {
+      const res = await fetch("/api/demo/preparar", { method: "POST" });
+      if (res.ok) {
+        router.refresh();
+      }
+      return res.ok;
+    } catch (err) {
+      console.error("Error preparando BD demo:", err);
+      return false;
+    } finally {
+      setIsPreparingDb(false);
+    }
+  }, [router]);
+
   const startDemo = useCallback(
     async (options?: { resetDb?: boolean; fromStep?: number }) => {
       const shouldReset = options?.resetDb ?? true;
@@ -330,6 +347,7 @@ export function DemoModeProvider({ children }: { children: React.ReactNode }) {
       savedRoute: state.savedRoute,
       isPreparingDb,
       startDemo,
+      prepareDbOnly,
       pauseDemo,
       resumeDemo,
       stopDemo,
@@ -347,6 +365,7 @@ export function DemoModeProvider({ children }: { children: React.ReactNode }) {
       isPreparingDb,
       setIvrMode,
       startDemo,
+      prepareDbOnly,
       pauseDemo,
       resumeDemo,
       stopDemo,

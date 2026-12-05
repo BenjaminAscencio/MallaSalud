@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -14,7 +15,26 @@ import { useDemoMode } from "@/frontend/components/demo/DemoModeProvider";
 import "./Footer.css";
 
 export default function Footer() {
-  const { status, isPreparingDb, startDemo, resumeDemo } = useDemoMode();
+  const { status, isPreparingDb, startDemo, resumeDemo, prepareDbOnly } = useDemoMode();
+  const [preparandoSola, setPreparandoSola] = useState(false);
+  const [bdEstado, setBdEstado] = useState<"idle" | "ok" | "error">("idle");
+  const bdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (bdTimerRef.current) clearTimeout(bdTimerRef.current);
+    };
+  }, []);
+
+  const handlePrepararBdSola = async () => {
+    if (bdTimerRef.current) clearTimeout(bdTimerRef.current);
+    setPreparandoSola(true);
+    setBdEstado("idle");
+    const ok = await prepareDbOnly();
+    setPreparandoSola(false);
+    setBdEstado(ok ? "ok" : "error");
+    bdTimerRef.current = setTimeout(() => setBdEstado("idle"), 4000);
+  };
 
   return (
     <footer className="site-footer">
@@ -86,20 +106,14 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                {process.env.NEXT_PUBLIC_TWILIO_PHONE ? (
-                  <a
-                    href={`tel:${process.env.NEXT_PUBLIC_TWILIO_PHONE.replace(/\s+/g, "")}`}
-                    className="site-footer-link-icon"
-                  >
-                    <PhoneIcon className="site-footer-icon" />
-                    <span>Central Telefónica IA: {process.env.NEXT_PUBLIC_TWILIO_PHONE}</span>
-                  </a>
-                ) : (
-                  <span className="site-footer-link-icon">
-                    <PhoneIcon className="site-footer-icon" />
-                    <span>Central Telefónica IA 24/7 (Voz y Teclado)</span>
+                <Link href="/ivr" className="site-footer-link-icon">
+                  <PhoneIcon className="site-footer-icon" />
+                  <span>
+                    {process.env.NEXT_PUBLIC_TWILIO_PHONE
+                      ? `Central Telefónica IA: ${process.env.NEXT_PUBLIC_TWILIO_PHONE}`
+                      : "Central Telefónica IA 24/7 (Voz y Teclado)"}
                   </span>
-                )}
+                </Link>
               </li>
               <li>
                 <Link href="/#faq" className="site-footer-link-icon">
@@ -170,13 +184,30 @@ export default function Footer() {
             onClick={() => (status === "paused" ? resumeDemo() : startDemo())}
             className="site-footer-demo-trigger"
           >
-            {isPreparingDb
+            {isPreparingDb && !preparandoSola
               ? "Preparando demo..."
               : status === "paused"
               ? "Reanudar Demo Guiada"
               : status === "active"
               ? "Demo Guiada Activa"
               : "Modo Demo"}
+          </button>
+          <span className="site-footer-subfooter-dot">•</span>
+          <button
+            type="button"
+            id="btn-footer-preparar-bd"
+            disabled={isPreparingDb}
+            onClick={handlePrepararBdSola}
+            className="site-footer-demo-trigger"
+            title="Reinicia la BD con los datos limpios de la defensa sin activar la guía"
+          >
+            {preparandoSola
+              ? "Preparando BD..."
+              : bdEstado === "ok"
+              ? "✓ BD lista"
+              : bdEstado === "error"
+              ? "Error BD"
+              : "Preparar BD"}
           </button>
         </div>
       </div>
